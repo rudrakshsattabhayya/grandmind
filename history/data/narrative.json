@@ -1,0 +1,217 @@
+{
+ "title": "Rudraksh's chess coach",
+ "headline": "You're 1569 in Lichess blitz. Your middlegames decide your games, not your openings.",
+ "dek": "Stockfish checked all 60,264 of your moves in 2,000 blitz and rapid games. You never give up and you convert winning positions. What costs you games: 83% of your losses contain at least one blunder, and 45% of your blunders hand over material for free.",
+ "kpi": [
+  {
+   "v": "1569",
+   "l": "Lichess blitz rating today, 201 above your low of 1368 (Sep 2026)",
+   "up": true
+  },
+  {
+   "v": "1703",
+   "l": "your Lichess blitz peak so far, on 3 Nov 2026"
+  },
+  {
+   "v": "1,011",
+   "l": "blitz and rapid games won"
+  },
+  {
+   "v": "1.5",
+   "l": "blunders per game in your latest games (earlier: 1.3)",
+   "up": false
+  }
+ ],
+ "chartCap": "Rating, game by game",
+ "styleTitle": "What your 2,000 blitz and rapid games say about you",
+ "styleLede": "Here's what stands out once every move is checked. Winning chances are the engine's estimate of how likely you are to win a position, from 0 to 100%.",
+ "strengths": [
+  {
+   "k": "110",
+   "kl": "wins from positions the engine rated as lost (under 10% winning chances)",
+   "t": "You never give up",
+   "b": "823 games reached a lost-looking position, and you still won 110 and drew 18. Opponents crack under pressure, so keep setting them problems."
+  },
+  {
+   "k": "94%",
+   "kl": "of clearly winning positions went on to become wins",
+   "t": "You finish what you start",
+   "b": "Once you're well ahead, you usually bring it home. Endgames you entered with a clear advantage became wins 88% of the time."
+  },
+  {
+   "k": "64%",
+   "kl": "your score against the Sicilian Defense as White (179 games)",
+   "t": "You beat the Sicilian",
+   "b": "Your best result among the openings you meet often. Keep playing the same setup and learn its typical plans a little deeper."
+  }
+ ],
+ "weak": [
+  {
+   "k": "7.4",
+   "kl": "blunders per 100 moves in balanced middlegames, against 1.2 in the opening",
+   "t": "The middlegame is where games slip away",
+   "b": "Once the pieces are out and the position is roughly level, your blunder rate is 6.1 times higher. That's exactly where to slow down."
+  },
+  {
+   "k": "2:11",
+   "kl": "typical time still on your clock when you lose",
+   "t": "Time you never used",
+   "b": "77% of your losses end with at least half your time unused. Spend 10 to 15 extra seconds on sharp middlegame moves."
+  },
+  {
+   "k": "45%",
+   "kl": "of your blunders leave material for free: the best reply simply takes it",
+   "t": "Pieces left hanging",
+   "b": "Many lost games aren't outplayed. A piece is left undefended, or a defender walks away. A two-second check before every move catches most of these."
+  },
+  {
+   "k": "31%",
+   "kl": "of your opponents' blunders went unpunished",
+   "t": "Gifts left on the table",
+   "b": "Your opponents blundered 1,900 times in these games, about 0.9 times a game. You let 31% of them go. When they play a surprising move, look at captures and checks first."
+  },
+  {
+   "k": "79",
+   "kl": "times a checkmate was there for you and you missed it",
+   "t": "Blind spot: checkmates",
+   "b": "Checkmates and loose pieces are the two things you miss most often. The 'Checkmates' filter in Practice drills exactly these."
+  }
+ ],
+ "clockNote": "Your blunder rate jumps when you're short of time, so manage the clock earlier in the game.",
+ "plan": {
+  "lede": "Start every day with Today's 10 in Practice (about 10 minutes): puzzles you got wrong come back until they stick. Then one focus session a day, each aimed at something the engine found in your games.",
+  "week": [
+   {
+    "day": "Monday",
+    "t": "Blunder check",
+    "m": "20 minutes",
+    "b": "Solve the Blunder check set. Before each move, ask what their last move attacks and whether every one of your pieces is defended. Your blunders are most often punished by loose pieces taken, then forks.",
+    "theme": "safety"
+   },
+   {
+    "day": "Tuesday",
+    "t": "Punish the blunder",
+    "m": "20 minutes",
+    "b": "Your opponents hand you about 0.9 blunders a game. Solve the Punish set: captures and checks first, every time. The tactics you miss most: loose pieces taken and other checkmates.",
+    "theme": "punish"
+   },
+   {
+    "day": "Wednesday",
+    "t": "Three slow games",
+    "m": "45 minutes",
+    "b": "Play three rapid games (15+10 is ideal). Slower games are where new habits stick. Before each move, say 'checks, captures, threats'.",
+    "link": "https://lichess.org",
+    "linkText": "Play a game"
+   },
+   {
+    "day": "Thursday",
+    "t": "Checkmate patterns",
+    "m": "15 minutes",
+    "b": "Solve the Finish them set: mates you missed in your own games. Then do 10 minutes of mate-in-2 puzzles.",
+    "theme": "mate"
+   },
+   {
+    "day": "Friday",
+    "t": "Opening repair",
+    "m": "20 minutes",
+    "b": "Pick the opening you play most and learn its first 8 moves and main plans properly. Then solve the Opening alarm set.",
+    "theme": "opening"
+   },
+   {
+    "day": "Saturday",
+    "t": "Endgame technique",
+    "m": "20 minutes",
+    "b": "Solve the Endgame set, then play out one won endgame against the computer until you can win it every time.",
+    "theme": "endgame"
+   },
+   {
+    "day": "Sunday",
+    "t": "Review one loss",
+    "m": "15 minutes",
+    "b": "Open your latest loss, find your first blunder, and ask which of the three habits below would have caught it."
+   }
+  ],
+  "rules": [
+   {
+    "t": "Check before you move",
+    "b": "What does their last move attack? Is every piece of mine defended? 45% of your blunders fail this test."
+   },
+   {
+    "t": "When they blunder, stop",
+    "b": "A surprising move is often a mistake. Look at captures and checks before your own plan. You miss 31% of these gifts."
+   },
+   {
+    "t": "Spend your clock in the middlegame",
+    "b": "You usually finish a lost game with about 2:11 left. Use it on the moves that matter."
+   }
+  ]
+ },
+ "themes": [
+  {
+   "id": "safety",
+   "name": "Blunder check",
+   "desc": "Middlegame positions where you blundered in the game. Find a move that keeps everything safe."
+  },
+  {
+   "id": "punish",
+   "name": "Punish the blunder",
+   "desc": "Your opponent had just blundered. Find the move that makes them pay."
+  },
+  {
+   "id": "mate",
+   "name": "Finish them",
+   "desc": "You had a forced checkmate here and missed it in the game."
+  },
+  {
+   "id": "opening",
+   "name": "Opening alarm",
+   "desc": "Mistakes from the first 10 moves of your games."
+  },
+  {
+   "id": "endgame",
+   "name": "Endgame technique",
+   "desc": "You were winning this endgame. Find the move that keeps the win."
+  },
+  {
+   "id": "extra",
+   "name": "More for your focus",
+   "desc": "Extra positions for the skills you are working on."
+  }
+ ],
+ "note": {
+  "title": "Coach's note · 25 Dec 2026",
+  "text": "You're winning slightly more: 53% of the points over the last 30 days (330 games), up from 52% before. But blunders crept up to 1.48 a game from 1.31, and you punished 63% of your opponents' blunders, down from 69%. Time isn't the problem: in a typical loss you still have about 70% of your clock left. This cycle, spend that time in level middlegames, and before every move check two things: is any piece of mine loose, and can one move hit two of my pieces?"
+ },
+ "lessLede": "The moments that teach the most: one example for each tactic you most often walk into or miss, from your recent games. Red is the move you played, green the better one.",
+ "progLede": "The habits your training targets, month by month (months with at least 15 analysed games; the blue bar is the latest). Refresh the coach every week or two to see whether they move.",
+ "progNote": "Lower is better for blunders and loose pieces; higher is better for punishing mistakes and accuracy.",
+ "lessons": {
+  "avoid-free-22a4de15-30": {
+   "title": "The pawn you couldn't take",
+   "text": "The pawn on h6 was attacking your bishop on g5. You answered by taking it with 16.Bxh6, but the queen on h5 was guarding h6, and 16...Qxh6 won the bishop for a pawn (-4.2). 16.Be3 stepped away and kept the game close (-0.3). Before you capture, count who can take back."
+  },
+  "avoid-fork-f1ceaf69-19": {
+   "title": "One knight, king and rook",
+   "text": "White's knight on e6 was already aiming at c7, next to your king and your rook on a8. 10...h6 didn't deal with it, and 11.Nxc7+ gave check and hit the rook at the same time, so the rook on a8 fell (-3.6). 10...Kd7 attacked the knight and guarded c7 (+0.6). When a knight lands near your king, look at its next jump first."
+  },
+  "phase-mid-7b280572-52": {
+   "title": "Your threat, their mate",
+   "text": "27.Qh6 threatened mate on g7, but it was Black's turn, and 27...Qxg2 was already mate, with the bishop on b7 backing up the queen. 27.Qg3 guarded g2 and kept you better (+1.3). Before you make your own threat, ask: if I play this, do they have a check that ends the game?"
+  },
+  "avoid-mate-0c089c6b-70": {
+   "title": "Don't walk your king forward",
+   "text": "36.Kh4 moved your king away from its pawns and into a net: 36...Qf2+ 37.Kh5 g6+ 38.Kxh6 Qh4 is mate. 36.Bxf6 kept the game level (0.0), because after 36...gxf6 your queen keeps giving checks. With queens on the board, look at every enemy check before you move your king up."
+  },
+  "find-mate-94149e51-56": {
+   "title": "The knight that opened the file",
+   "text": "Your knight on b6 stood between your queen and Black's queen on b7. 29.Nd5+ gives check and opens that line in one move, so after 29...Kd7 30.Qxb7+ you win the queen, and the engine sees a forced mate. In the game, 29.Rc8+ let 29...Rxc8 take your rook (-5.4). When your own piece blocks your queen, look for a check it can give as it moves away."
+  },
+  "find-free-d150eace-65": {
+   "title": "Take the bigger piece",
+   "text": "Two white pieces were within reach: the knight on d8 and the rook on c7. You took the knight with 33...Qxd8, but after 34.Rxd7 Qxd7 35.Qh5 White's queen gets at your king, and the engine gives White a winning position (-5.2). 33...Rxc7 took the rook, which had no defender, and removed the piece attacking your own rook (+3.6). When you have two captures, compare them before you choose, and start with the bigger piece."
+  }
+ },
+ "pracLede": "107 positions from your own games, most recent first. Tap a piece, then the square to move it to. If your move isn't right you'll see why, and your progress is saved in this browser.",
+ "bestLede": "You've won 1,011 blitz and rapid games. These 7 are the ones where you played your best chess: tense positions, very few mistakes, and some genuinely lovely moves. ! marks an only move you found, # a checkmate, ? a slip.",
+ "foot": "Engine analysis by Stockfish of 2,000 blitz and rapid games by rookie_mag on chess.com and lichess, played 9 Feb 2022 to 25 Dec 2026; ratings, results and openings cover all 2,000 blitz and rapid games since 9 Feb 2022. Winning chances and accuracy use the same formula as Lichess; a blunder is a move that drops your winning chances by 20 points or more. Practice progress is saved in this browser only."
+}

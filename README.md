@@ -8,7 +8,7 @@
 
 Most chess tools give you a **report**. This one runs the **coaching loop**: it diagnoses your games, trains you on your own positions, re-measures whether your habits improve, and answers your questions. All of it happens inside your own Claude, free and open source.
 
-Give Claude your chess.com or Lichess username. It runs **Stockfish** over every move of your history and builds you a personal coach, then keeps coaching.
+Give Claude your chess.com or Lichess username, or both, and choose the timeframe, number of games and time formats. It runs **Stockfish** over every move of your history and builds you a personal coach, then keeps coaching.
 
 > **Why GrandMind?** Your whole history, not one game a day · Puzzles from your own games that come back until you've learned them · Knows which tactics you walk into and which you miss · A coach you can ask, inside the Claude you already use · Free, open source, no extra sign-up. [See how it compares →](#how-it-compares)
 
@@ -43,7 +43,8 @@ A real coach built from my own games. Nothing to install, and it works on a phon
 ### 3. Re-measure: is the training working?
 - A **monthly habit scorecard** tracks blunders per game, loose pieces given away, opponent blunders punished, and accuracy, each compared with your average.
 - A **coach's note** at the top says what improved, what didn't, and this week's focus.
-- **Weekly check-ins:** Claude can refresh your coach on a schedule and send you the note.
+- **Coaching cycles.** Each cycle works on three skills. When you ask for a refresh, your new games show whether each one improved, got worse or is too close to call, and the next cycle starts from there. A learned skill comes back if it slips.
+- **Weekly check-ins, if you want them:** Claude can refresh your coach on a schedule and send you the note.
 
 ![Progress](docs/progress.jpg)
 
@@ -285,14 +286,17 @@ It's a standard `SKILL.md` folder with plain Python scripts, so any agent that s
 ## How it works
 
 ```
-fetch_games.py   chess.com / Lichess public API  ->  games.pgn
+coach.py         start / refresh / save: runs everything below in order
+fetch_games.py   chess.com and Lichess public APIs, by games, dates and time format  ->  games.pgn
 analyze.py       Stockfish eval before every move (parallel, resumable)
 player_stats.py  phases, clock, openings, conversion, tilt, tactical blind spots, monthly scorecard, check-in
+cycle.py         picks three skills to work on, then judges them on the games played since (skills.py)
 puzzles.py       positions from your games, every legal move scored (MultiPV), tagged by tactic
 lessons.py       the most instructive moments per blind spot, with engine facts for Claude to explain
 review.py        best games by play in balanced positions; only-moves, sacrifices, punishments
 drill.py         custom puzzle sets by opening, colour, phase, tactic, dates
 checkin.py       last 30 days vs the 90 before, for the coach's note
+history.py       the coach's memory as tagged files, so a new session can continue
 build_app.py     coaching text (editable narrative.json) + the app  ->  coach.html
 ```
 
@@ -304,10 +308,8 @@ build_app.py     coaching text (editable narrative.json) + the app  ->  coach.ht
 To run it without an agent (Python 3 and Stockfish required, run from `plugins/grandmind/skills/chess-coach/scripts/`):
 ```bash
 pip install chess
-python fetch_games.py --site chess.com --user YOUR_NAME --out work/games.pgn
-python analyze.py --pgn work/games.pgn --user YOUR_NAME --out work --tz 5.5
-python player_stats.py --out work && python puzzles.py --out work && python lessons.py --out work && python review.py --out work
-python build_app.py --out work --name "Your Name"     # -> work/coach.html
+python coach.py start --out work --chesscom YOUR_NAME --lichess YOUR_NAME --max-games 500 --format rapid,blitz --tz 5.5 --name "Your Name"     # -> work/coach.html
+python coach.py refresh --out work     # after playing more games
 ```
 Every metric and threshold is documented in [`method.md`](plugins/grandmind/skills/chess-coach/references/method.md).
 

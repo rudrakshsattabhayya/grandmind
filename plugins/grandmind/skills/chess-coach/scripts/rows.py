@@ -2,6 +2,35 @@
 import statistics as st
 import chess
 from lib import wp, acc, phase, BLUNDER, MISTAKE
+from motifs import motifs_of_move
+
+MATES = {"backrank", "smothered", "mate"}
+
+def allowed_tags(r, g, ev):
+    """Tactics in the opponent's best reply to this move."""
+    if not r["reply"]: return set()
+    b = chess.Board(r["fen"]); b.push(chess.Move.from_uci(r["mv"])); m = chess.Move.from_uci(r["reply"])
+    t = motifs_of_move(b, m) if m in b.legal_moves else set()
+    if ev[r["ply"] + 1] * (1 if g["white"] else -1) <= -9000 and not t & MATES: t.add("mate")
+    return t
+
+def lost_mate(r, g, ev):
+    sgn = 1 if g["white"] else -1
+    return ev[r["ply"]] * sgn >= 9990 and ev[r["ply"] + 1] * sgn < 9000
+
+def is_chance(r, g, ev):
+    """The opponent just blundered, or a short forced mate has just appeared (or was just let go)."""
+    sgn = 1 if g["white"] else -1; ply = r["ply"]
+    return (r["before"] - r["prev"] >= 20 and r["before"] >= 60) or lost_mate(r, g, ev) or \
+        (ev[ply] * sgn >= 9990 and (ply < 2 or ev[ply - 2] * sgn < 9990))
+
+def chance_tags(r, g, ev):
+    """Tactics in the player's best move."""
+    if not r["best"]: return set()
+    b = chess.Board(r["fen"]); m = chess.Move.from_uci(r["best"])
+    t = motifs_of_move(b, m) if m in b.legal_moves else set()
+    if ev[r["ply"]] * (1 if g["white"] else -1) >= 9990 and not t & MATES: t.add("mate")
+    return t
 
 def build_rows(meta, E):
     G = meta["games"]; rows = []; gstats = {}

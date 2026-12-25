@@ -1,5 +1,5 @@
 """Shared helpers for the chess-coach scripts (python-chess based)."""
-import chess, chess.pgn, math, json, os, re, shutil, datetime
+import chess, chess.pgn, hashlib, math, json, os, re, shutil, datetime
 
 # ---------- engine ----------
 def find_engine(path=None):
@@ -21,7 +21,7 @@ def acc(drop):
     return max(0.0, min(100.0, 103.1668 * math.exp(-0.04354 * drop) - 3.1669))
 
 def score_cp(pov_score):
-    """python-chess PovScore -> int centipawns, mates encoded as +-(10000 - plies)."""
+    """python-chess PovScore -> int centipawns, mates encoded as +-(10000 - moves to mate)."""
     if pov_score.is_mate():
         m = pov_score.mate()
         if m == 0:
@@ -35,8 +35,8 @@ def fmt_cp(cp):
     if abs(cp) >= 9000:
         n = 10000 - abs(cp)
         if cp > 0:
-            return f"mate in {(n + 1) // 2}" if n else "checkmate"
-        return f"you get mated in {(n + 1) // 2}" if n else "mated"
+            return f"mate in {n}" if n else "checkmate"
+        return f"you get mated in {n}" if n else "mated"
     return f"{cp / 100:+.1f}"
 
 BLUNDER, MISTAKE, INACC = 20, 10, 5   # drops in winning chances (percentage points)
@@ -108,8 +108,13 @@ def is_hanging_sac(b_before, mv):
     return (not defended) or minatt < VAL[p.piece_type]
 
 # ---------- PGN headers ----------
-def parse_tc(tc):
-    """'600', '600+5', '180+2', '1/86400', '-' -> (base_seconds, increment, category)"""
+FORMATS = ("bullet", "blitz", "rapid", "classical")
+
+def parse_tc(tc, site=None):
+    """'600', '600+5', '180+2', '1/86400', '-' -> (base_seconds, increment, category)
+
+    The two sites draw the lines differently, so pass `site` to get the name the player sees there:
+    Lichess calls 5+5 rapid, chess.com calls it blitz; chess.com has no classical."""
     if not tc or tc in ("-", "?") or "/" in tc:
         return None, 0, "daily"
     m = re.match(r"(\d+)(?:\+(\d+))?", tc)
@@ -117,7 +122,8 @@ def parse_tc(tc):
         return None, 0, "daily"
     base, inc = int(m[1]), int(m[2] or 0)
     est = base + 40 * inc
-    cat = "bullet" if est < 180 else "blitz" if est < 600 else "rapid" if est < 1800 else "classical"
+    blitz_to, rapid_to = {"lichess": (480, 1500), "chess.com": (600, float("inf"))}.get(site, (600, 1800))
+    cat = "bullet" if est < 180 else "blitz" if est < blitz_to else "rapid" if est < rapid_to else "classical"
     return base, inc, cat
 
 def tc_label(base, inc):
@@ -164,9 +170,24 @@ def end_kind(h, final_board, result):
         return "time"
     return "resignation"
 
+def site_of(h):
+    s = h.get("Site", "").lower()
+    return "lichess" if "lichess" in s else "chess.com" if "chess.com" in s else "other"
+
+def parse_accounts(items):
+    """['chess.com:anna', 'lichess:anna_b', 'anna'] -> [(site or None, name)]; a bare name matches any site."""
+    out = []
+    for it in [items] if isinstance(items, str) else items:
+        for x in it.split(","):
+            site, _, name = x.strip().rpartition(":")
+            if name:
+                out.append(({"chesscom": "chess.com", "lichess.org": "lichess"}.get(site.lower(), site.lower()) or None, name))
+    return out
+
 def read_games(pgn_path, user):
-    """Read a PGN and return a list of game dicts (standard chess only) from `user`'s point of view."""
-    user_l = user.lower(); games = []
+    """Read a PGN and return a list of game dicts (standard chess only) from the player's point of view.
+    `user` is a name, or several accounts of the same person (see parse_accounts)."""
+    accounts = [(s, n.lower()) for s, n in parse_accounts(user)]; games = []; seen = set()
     with open(pgn_path, encoding="utf-8", errors="replace") as f:
         while True:
             g = chess.pgn.read_game(f)
@@ -176,9 +197,10 @@ def read_games(pgn_path, user):
             if h.get("Variant", "Standard").lower() not in ("standard", "") or h.get("SetUp") == "1" or "FEN" in h:
                 continue
             w, b = h.get("White", "").lower(), h.get("Black", "").lower()
-            if user_l not in (w, b):
+            site = site_of(h); mine = {n for s, n in accounts if s in (None, site)}
+            if not mine & {w, b}:
                 continue
-            white = (w == user_l)
+            white = w in mine
             moves, clocks = [], []
             node = g; board = g.board()
             for node in g.mainline():
@@ -189,19 +211,20 @@ def read_games(pgn_path, user):
             if res == "*":
                 continue
             r = "D" if res == "1/2-1/2" else ("W" if (res == "1-0") == white else "L")
-            base, inc, cat = parse_tc(h.get("TimeControl"))
+            base, inc, cat = parse_tc(h.get("TimeControl"), site)
             date = (h.get("UTCDate") or h.get("Date") or "0000.00.00").replace("-", ".")
             tm = h.get("UTCTime") or h.get("StartTime") or "00:00:00"
             def elo(k):
                 try: return int(h.get(k, ""))
                 except ValueError: return None
-            site = "lichess" if "lichess" in h.get("Site", "").lower() else "chess.com" if "chess.com" in h.get("Site", "").lower() else "other"
             link = h.get("Link") or (h.get("Site") if h.get("Site", "").startswith("http") else "")
             games.append(dict(me=h.get("White" if white else "Black"), date=date, time=tm, white=white, tc=h.get("TimeControl", "-"), base=base, inc=inc, cat=cat,
                               me_elo=elo("WhiteElo" if white else "BlackElo"), opp_elo=elo("BlackElo" if white else "WhiteElo"),
                               opp=h.get("Black" if white else "White", "?"), result=r, end=end_kind(h, board, r),
                               opening=opening_name(h), family=opening_family(opening_name(h)), plies=len(moves),
                               link=link, site=site, moves=moves, clk=clocks))
+            if game_id(games[-1]) in seen: games.pop()      # the same game twice in a merged file
+            else: seen.add(game_id(games[-1]))
     games.sort(key=lambda g: (g["date"], g["time"]))
     return games
 
@@ -228,6 +251,16 @@ def dump(obj, path):
 def game_id(g):
     return g["link"] or f"{g['date']} {g['time']} {g['opp']}"
 
+def short_id(g):
+    """Short, stable id for a game. Unlike its position in the list, it survives later refreshes."""
+    return hashlib.sha1(game_id(g).encode()).hexdigest()[:8]
+
+def account(g):
+    return f"{g['site']}:{(g['me'] or '').lower()}"
+
+def and_list(xs):
+    xs = list(xs); return xs[0] if len(xs) == 1 else ", ".join(xs[:-1]) + " and " + xs[-1] if xs else ""
+
 def load_evals(out, meta=None):
     """Engine results keyed by the game's index in meta['games'] (matched by stable game id)."""
     if meta is None:
@@ -236,12 +269,13 @@ def load_evals(out, meta=None):
     E = {}
     p = os.path.join(out, "evals.jsonl")
     if os.path.exists(p):
-        for line in open(p):
-            try:
-                d = json.loads(line)
-            except Exception:
-                continue
-            k = idx.get(d.get("gid"))
-            if k is not None and len(d["ev"]) == len(meta["games"][k]["moves"]) + 1:
-                E[k] = d
+        with open(p) as f:
+            for line in f:
+                try:
+                    d = json.loads(line)
+                except Exception:
+                    continue
+                k = idx.get(d.get("gid"))
+                if k is not None and len(d["ev"]) == len(meta["games"][k]["moves"]) + 1:
+                    E[k] = d
     return E

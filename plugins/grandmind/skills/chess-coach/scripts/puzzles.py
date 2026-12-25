@@ -10,19 +10,36 @@ Five themes (recent games first, one puzzle per game per theme):
 Every legal move in each puzzle is evaluated (MultiPV) so any move gets honest feedback,
 and a puzzle is kept only if few moves solve it.
 
-Usage: python puzzles.py --out work/ [--per-theme 14] [--depth 12] [--engine PATH]
+When cycles.json has an open cycle, each focus skill is topped up to --per-focus puzzles.
+With --keep, earlier puzzles stay (so spaced repetition can bring them back) and only games
+from --since on add new ones.
+
+Usage: python puzzles.py --out work/ [--per-theme 20] [--per-focus 10] [--keep --since 2026-05-01] [--engine PATH]
 """
 import argparse, os, sys
 import chess, chess.engine
 from lib import *
 from rows import build_rows
 from motifs import motifs_of_line, primary
+from skills import row_skills
 
 TASK = {"mate": "Find the checkmate.", "punish": "Your opponent just made a mistake. Punish it!",
         "safety": "Blunder check: what is your opponent threatening? Find a safe move.",
         "opening": "Opening alarm: something is about to go wrong. Find the safe move.",
         "endgame": "Endgame. Find the winning move."}
+EXTRA = {"win": "You're winning. Find the move that keeps it that way.", "safe": "Something is about to go wrong. Find the safe move."}
 
+def rule_of(r, g, ev):
+    """What kind of puzzle a mistake makes: (rule, theme, task), or None."""
+    sgn = 1 if g["white"] else -1; now, then = ev[r["ply"]] * sgn, ev[r["ply"] + 1] * sgn; gift = r["before"] - r["prev"]
+    if now >= 9994 and then < 9000: return "mate", "mate", TASK["mate"]
+    if r["drop"] >= 15 and r["before"] >= 70 and now < 9000:
+        if r["ph"] == "end": return "win", "endgame", TASK["endgame"]
+        if gift >= 20: return "win", "punish", TASK["punish"]
+        if r["before"] >= 85: return "win", "extra", EXTRA["win"]
+    if r["drop"] >= 20 and 25 <= r["before"] <= 85:
+        return ("safe", "extra", EXTRA["safe"]) if r["ph"] == "end" else ("safe", "opening", TASK["opening"]) if r["ph"] == "open" else ("safe", "safety", TASK["safety"])
+    return None
 
 RULE = {"mate": "mate", "punish": "win", "endgame": "win", "safety": "safe", "opening": "safe"}
 
@@ -73,15 +90,15 @@ def make_puzzle(eng, G, r, rule, depth, th, task):
     tags = motifs_of_line(b, best_pv, 5) if rule in ("mate", "win") else motifs_of_line(b2, rpv, 3)
     fm = chess.Move.from_uci(best_u)
     return dict(
-        id=f"{th}-{r['gi']}-{r['ply']}", th=th, fen=r["fen"], me="w" if me else "b",
+        id=f"{th}-{short_id(g)}-{r['ply']}", pos=f"{short_id(g)}-{r['ply']}", th=th, fen=r["fen"], me="w" if me else "b",
         last=g["moves"][r["ply"] - 1] if r["ply"] > 0 else None,
         legal={u: [b.san(chess.Move.from_uci(u)), c] for u, (c, _) in ranked}, ok=okm, sol=[best_u],
         line=san_line(b, best_pv, 6), tags=sorted(tags), tag=primary(tags),
         cont=[m.uci() for m in best_pv[1:4]] if rule in ("mate", "win") else [m.uci() for m in best_pv[1:2]],
         task=task, why=why, hint=f"Look at your {NAME[b.piece_at(fm.from_square).piece_type]} on {chess.square_name(fm.from_square)}.",
-        g=dict(opp=g["opp"], date=fmtdate(g["date"]), no=b.fullmove_number, link=g["link"], played=played, ply=r["ply"], gi=r["gi"]))
+        g=dict(opp=g["opp"], date=fmtdate(g["date"]), no=b.fullmove_number, link=g["link"], played=played))
 
-def main(out, per, depth, engine):
+def main(out, per, depth, engine, per_focus=10, keep=False, since=None, cap=60):
     meta = load(os.path.join(out, "meta.json")); E = load_evals(out, meta); G = meta["games"]
     rows, _ = build_rows(meta, E)
     eng = chess.engine.SimpleEngine.popen_uci(find_engine(engine))
@@ -90,6 +107,7 @@ def main(out, per, depth, engine):
     def cands(theme):
         out_ = []
         for r in rows:
+            if since and G[r["gi"]]["date"].replace(".", "-") < since: continue
             g = G[r["gi"]]; ev = E[r["gi"]]["ev"]; sgn = 1 if g["white"] else -1
             mycp, aftercp = ev[r["ply"]] * sgn, ev[r["ply"] + 1] * sgn
             gift = r["before"] - r["prev"]
@@ -105,23 +123,47 @@ def main(out, per, depth, engine):
             if r["gi"] not in seen: seen.add(r["gi"]); res.append(r)
         return res
 
-    puzzles, used = [], set()
+    path = os.path.join(out, "puzzles.json"); puzzles = load(path) if keep and os.path.exists(path) else []
+    used = {p.get("pos") for p in puzzles}; pos = lambda r: f"{short_id(G[r['gi']])}-{r['ply']}"
+    def add(r, rule, th, task):
+        if pos(r) in used: return False
+        pz = make_puzzle(eng, G, r, rule, depth, th, task); used.add(pos(r))
+        if pz is None: return False
+        pz["sk"] = sorted(row_skills(r, G[r["gi"]], E[r["gi"]]["ev"])); puzzles.append(pz); return True
     for th in ["safety", "punish", "mate", "opening", "endgame"]:
         got = 0
         for r in cands(th)[: per * 6]:
             if got >= per: break
-            if (r["gi"], r["ply"]) in used: continue
-            pz = make_puzzle(eng, G, r, RULE[th], depth, th, TASK[th])
-            if pz is None: continue
-            puzzles.append(pz); used.add((r["gi"], r["ply"])); got += 1
+            got += add(r, RULE[th], th, TASK[th])
         print(f"{th}: {got} puzzles", file=sys.stderr, flush=True)
+    cpath = os.path.join(out, "cycles.json"); focus = load(cpath)["cycles"][-1]["focus"] if os.path.exists(cpath) else []
+    newest = sorted(rows, key=lambda r: gdt(G[r["gi"]]), reverse=True) if focus else []
+    for s in focus:
+        have = sum(s in p.get("sk", []) for p in puzzles); tried = 0; seen = set()
+        for r in newest:
+            if have >= per_focus or tried >= per_focus * 12: break
+            g, ev = G[r["gi"]], E[r["gi"]]["ev"]
+            if r["drop"] < 15 or r["gi"] in seen or s not in row_skills(r, g, ev): continue
+            k = rule_of(r, g, ev)
+            if not k or pos(r) in used: continue
+            tried += 1
+            if add(r, *k): have += 1; seen.add(r["gi"])
+        print(f"focus {s}: {have} puzzles", file=sys.stderr, flush=True)
     eng.quit()
-    dump(puzzles, os.path.join(out, "puzzles.json"))
+    # keep the file (and the page) a sensible size: the oldest puzzles of a full theme go first, focus puzzles stay
+    for th in {p["th"] for p in puzzles}:
+        mine = [p for p in puzzles if p["th"] == th and not set(p.get("sk", [])) & set(focus)]
+        drop = {p["id"] for p in mine[:max(0, len(mine) - cap)]} if keep else set()
+        puzzles = [p for p in puzzles if p["id"] not in drop]
+    dump(puzzles, path)
     return puzzles
 
 if __name__ == "__main__":
     ap = argparse.ArgumentParser()
     ap.add_argument("--out", default="work"); ap.add_argument("--per-theme", type=int, default=20)
     ap.add_argument("--depth", type=int, default=12); ap.add_argument("--engine")
+    ap.add_argument("--per-focus", type=int, default=10, help="puzzles for each focus skill of the open cycle")
+    ap.add_argument("--keep", action="store_true", help="keep earlier puzzles and add to them")
+    ap.add_argument("--since", help="YYYY-MM-DD: new theme puzzles only from games on or after this date")
     a = ap.parse_args()
-    print(len(main(a.out, a.per_theme, a.depth, a.engine)), "puzzles saved")
+    print(len(main(a.out, a.per_theme, a.depth, a.engine, a.per_focus, a.keep, a.since)), "puzzles saved")

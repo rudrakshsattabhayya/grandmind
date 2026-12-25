@@ -30,4 +30,5 @@ Ask them to do it and attach the file. Give these exact links:
 
 ## Notes
 - Include clock data. Both links above include it. Without clocks, the clock section and the "time" weaknesses are skipped automatically.
-- Very large accounts (10,000+ games): take the last year or two (`--since 2025-01` for chess.com, `--max 3000` for Lichess), or analyse with `--max-games`.
+- Very large accounts (10,000+ games): take the last year or two (`--since 1y`), or the newest games (`--max-games 3000`).
+- Start with a downloaded file: `coach.py start --pgn games.pgn --user NAME ...`. The same choices of games and formats apply.

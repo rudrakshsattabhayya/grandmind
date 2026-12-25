@@ -46,7 +46,7 @@ nav a:hover{color:#fff;border-bottom-color:var(--walnut)}
   <div class="band"><div class="wrap brand"><b id="brand"></b><span id="sub"></span></div></div>
 </header>
 <nav><div class="row scroll">
-  <a href="#overview">Overview</a><a href="#style">Your game</a><a href="#lessons">Lessons</a><a href="#plan">Training plan</a><a href="#practice">Practice</a><a href="#progress">Progress</a><a href="#best">Best games</a>
+  <a href="#overview">Overview</a><a href="#cycle" id="navCycle">This cycle</a><a href="#style">Your game</a><a href="#lessons">Lessons</a><a href="#plan">Training plan</a><a href="#practice">Practice</a><a href="#progress">Progress</a><a href="#best">Best games</a>
 </div></nav>
 
 <style>
@@ -59,6 +59,9 @@ nav a:hover{color:#fff;border-bottom-color:var(--walnut)}
 .kpi span{display:block;font-size:14px;color:#c9bcae;margin-top:6px}
 .kpi.up b{color:#9fc0ff}
 .chartbox{background:#2a2420;border-radius:16px;padding:18px 18px 10px}
+.pools{display:flex;flex-wrap:wrap;gap:6px;margin-bottom:10px}
+.pools button{min-height:36px;padding:0 12px;border-radius:18px;font-size:14px;background:none;border-color:#51463d;color:#e9dfd3}
+.pools button[aria-pressed=true]{background:#f4ece2;color:#1e1a17;border-color:#f4ece2}
 .chartbox .cap{display:flex;justify-content:space-between;gap:12px;flex-wrap:wrap;font-size:14px;color:#c9bcae;margin-bottom:6px}
 #rchart{width:100%;height:clamp(240px,30vw,360px);display:block}
 .rec{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:16px;margin-top:28px}
@@ -79,12 +82,51 @@ nav a:hover{color:#fff;border-bottom-color:var(--walnut)}
         <div class="kpis" id="kpis"></div>
       </div>
       <div class="chartbox" id="chartbox">
+        <div class="pools" id="pools" role="group" aria-label="Rating pool"></div>
         <div class="cap"><span id="chartCap"></span><span id="rrange"></span></div>
         <svg id="rchart" role="img" aria-label="Rating over time"></svg>
       </div>
     </div>
     <div class="rec" id="rec"></div>
     <div class="cnote" id="cnote"></div>
+  </div>
+</section>
+
+<style>
+#cycle{background:var(--panel)}
+.fcards{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,300px),1fr));gap:16px;margin-top:24px}
+.fcard{background:var(--bg);border-radius:14px;padding:20px;display:flex;flex-direction:column;gap:10px}
+.fcard .nums{display:flex;gap:20px;align-items:flex-end}
+.fcard .nums b{display:block;font-size:34px;font-weight:800;line-height:1}
+.fcard .nums span{font-size:13px;color:var(--mute)}
+.fcard .nums .goal b{color:var(--good)}
+.fcard .u{font-size:14px;color:var(--mute)}
+.fcard p{font-size:16px}
+.fcard .btns{margin-top:auto;padding-top:6px}
+.state{font-size:13px;font-weight:800;color:var(--acc)}
+.state.slipped,.vd.worse{color:var(--bad)}.state.improving,.state.learned,.vd.improved{color:var(--good)}
+.cyprog{margin-top:20px;font-size:15px;max-width:66ch}
+.cyprog .bar{height:8px;border-radius:4px;background:var(--line);overflow:hidden;margin-top:8px}
+.cyprog .bar i{display:block;height:100%;background:var(--acc)}
+.res{margin-top:16px;background:var(--bg);border-radius:14px;padding:16px 20px}
+.res h4{margin:0 0 4px;font-size:17px}
+.res .r{display:grid;grid-template-columns:minmax(0,1fr) auto 8.5em;gap:4px 16px;padding:10px 0;border-top:1px solid var(--line);font-size:15px;align-items:baseline}
+.res .r small{display:block;color:var(--mute);font-size:13px}
+.res .r .n{font-weight:800;white-space:nowrap}
+.vd{font-weight:800;text-align:end}
+@media(max-width:560px){.res .r{grid-template-columns:minmax(0,1fr) auto}.res .r .vd{grid-column:1/-1;text-align:start}}
+details.old{margin-top:28px}
+details.old summary{cursor:pointer;font-weight:800;font-size:17px;min-height:44px;display:flex;align-items:center;gap:8px}
+details.old summary::before{content:"+";font-size:22px;width:1em}
+details.old[open] summary::before{content:"\2212"}
+</style>
+<section id="cycle" class="band">
+  <div class="wrap">
+    <h2 id="cyTitle"></h2>
+    <p class="lede" id="cyLede"></p>
+    <div class="fcards" id="fcards"></div>
+    <div class="cyprog" id="cyprog"></div>
+    <div id="cyres"></div>
   </div>
 </section>
 
@@ -169,6 +211,7 @@ nav a:hover{color:#fff;border-bottom-color:var(--walnut)}
     <h2>Lessons from your own games</h2>
     <p class="lede" id="lessLede"></p>
     <div class="lgrid" id="lgrid"></div>
+    <details class="old" id="lold"><summary>Lessons from earlier cycles</summary><div class="lgrid" id="lgrid2"></div></details>
   </div>
 </section>
 
@@ -350,7 +393,7 @@ footer{background:var(--wood);color:#b9ab9c;font-size:14px}
 const $=id=>document.getElementById(id);
 const esc=s=>String(s??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
 const GL={k:['\u265A','\u2654'],q:['\u265B','\u2655'],r:['\u265C','\u2656'],b:['\u265D','\u2657'],n:['\u265E','\u2658'],p:['\u265F\uFE0E','\u2659\uFE0E']};
-const FILES='abcdefgh';
+const FILES='abcdefgh',MON=['Jan','Feb','Mar','Apr','May','Jun','Jul','Aug','Sep','Oct','Nov','Dec'];
 let D=null;
 
 /* ---------- board ---------- */
@@ -375,7 +418,7 @@ function Board(el,{flip=false,coords=true}={}){
   o.set=(fen,{marks={},arrows=[]}={})=>{o.a=typeof fen==='string'?parseFen(fen):fen;o.marks=marks;o.arrows=arrows;o.render()};
   return o}
 const lastMarks=u=>u?{[sqIdx(u.slice(0,2))]:' last',[sqIdx(u.slice(2,4))]:' last'}:{};
-function fmtCp(cp){if(Math.abs(cp)>=9000){const n=10000-Math.abs(cp);return cp>0?(n?`mate in ${Math.ceil(n/2)}`:'checkmate'):(n?`you get mated in ${Math.ceil(n/2)}`:'you are mated')}const v=(cp/100).toFixed(1);return (cp>0?'+':cp<0?'−':'')+v.replace('-','')}
+function fmtCp(cp){if(Math.abs(cp)>=9000){const n=10000-Math.abs(cp);return cp>0?(n?`mate in ${n}`:'checkmate'):(n?`you get mated in ${n}`:'you are mated')}const v=(cp/100).toFixed(1);return (cp>0?'+':cp<0?'−':'')+v.replace('-','')}
 
 /* ---------- overview ---------- */
 function overview(){
@@ -383,18 +426,21 @@ function overview(){
   $('sub').textContent=`${D.who.site} · ${D.who.user} · ${D.who.games.toLocaleString()} games, ${D.who.first} to ${D.who.last}`;
   $('kpis').innerHTML=D.kpi.map(k=>`<div class="kpi${k.up?' up':''}"><b>${esc(k.v)}</b><span>${esc(k.l)}</span></div>`).join('');
   const R=D.record;const col={W:'#9fc0ff',D:'#b9ab9c',L:'#e07b6e'};
-  $('rec').innerHTML=[['All rapid games',R.all],['As White',R.white],['As Black',R.black]].map(([l,r])=>{const n=r.W+r.D+r.L;return `<div class="recrow">${l}: <b style="color:#f4ece2">${r.W} wins · ${r.D} draws · ${r.L} losses</b><div class="bar">${['W','D','L'].map(k=>`<i style="width:${100*r[k]/n}%;background:${col[k]}"></i>`).join('')}</div></div>`}).join('');
+  $('rec').innerHTML=[[D.recLabel||'All games',R.all],['As White',R.white],['As Black',R.black]].map(([l,r])=>{const n=r.W+r.D+r.L||1;return `<div class="recrow">${l}: <b style="color:#f4ece2">${r.W} wins · ${r.D} draws · ${r.L} losses</b><div class="bar">${['W','D','L'].map(k=>`<i style="width:${100*r[k]/n}%;background:${col[k]}"></i>`).join('')}</div></div>`}).join('');
   if(D.note&&D.note.text){$('cnote').innerHTML=`<b>${esc(D.note.title||'Coach\u2019s note')}</b><p>${esc(D.note.text)}</p>`}else $('cnote').style.display='none';
-  const svg=$('rchart');const pts=D.rating||[];if(pts.length<2){$('chartbox').style.display='none';return}
-  $('rrange').textContent=`${pts.length.toLocaleString()} games since ${D.ratingFrom}`;
+  const svg=$('rchart'),PL=D.pools||[];if(!PL.length){$('chartbox').style.display='none';return}
+  let pool,pts;const pick=k=>{pool=PL[k];pts=pool.rating;$('rrange').textContent=`${pts.length.toLocaleString()} games since ${pool.since}`;[...$('pools').children].forEach((b,i)=>b.setAttribute('aria-pressed',i===k))};
+  $('pools').innerHTML=PL.length>1?PL.map((p,k)=>`<button data-k="${k}">${esc(p.label[0].toUpperCase()+p.label.slice(1))}</button>`).join(''):'';
+  $('pools').addEventListener('click',e=>{const b=e.target.closest('[data-k]');if(b){pick(+b.dataset.k);draw()}});
+  pick(0);
   const draw=()=>{const W=svg.clientWidth,H=svg.clientHeight;if(!W)return;const pad={l:40,r:12,t:16,b:26};
     const ys=pts.map(p=>p[1]);const lo=Math.floor((Math.min(...ys)-20)/100)*100,hi=Math.ceil((Math.max(...ys)+20)/100)*100;
     const X=i=>pad.l+(W-pad.l-pad.r)*i/(pts.length-1),Y=v=>pad.t+(H-pad.t-pad.b)*(1-(v-lo)/(hi-lo));
     let g='';for(let v=lo;v<=hi;v+=100)g+=`<line x1="${pad.l}" x2="${W-pad.r}" y1="${Y(v)}" y2="${Y(v)}" stroke="#3d352f"/><text x="${pad.l-8}" y="${Y(v)+4}" fill="#a89d92" font-size="12" text-anchor="end">${v}</text>`;
-    let lastM='',lastX=-99;pts.forEach((p,i)=>{const m=p[0].slice(0,7);if(m!==lastM&&(m.endsWith('-01')||m.endsWith('-07'))&&X(i)-lastX>56){lastX=X(i);g+=`<text x="${X(i)}" y="${H-6}" fill="#a89d92" font-size="12" text-anchor="middle">${['Jan','Jul'][m.endsWith('-01')?0:1]} ${m.slice(2,4)}</text>`}lastM=m});
+    const few=pts[0][0].slice(0,4)===pts[pts.length-1][0].slice(0,4)||pts[pts.length-1][0].slice(0,4)-pts[0][0].slice(0,4)<2;let lastM='',lastX=-99;pts.forEach((p,i)=>{const m=p[0].slice(0,7);if(m!==lastM&&i&&(few||m.endsWith('-01')||m.endsWith('-07'))&&X(i)-lastX>56&&X(i)<W-30){lastX=X(i);g+=`<text x="${X(i)}" y="${H-6}" fill="#a89d92" font-size="12" text-anchor="middle">${MON[+m.slice(5)-1]} ${m.slice(2,4)}</text>`}lastM=m});
     const d=pts.map((p,i)=>`${i?'L':'M'}${X(i).toFixed(1)},${Y(p[1]).toFixed(1)}`).join('');
     g+=`<path d="${d}" fill="none" stroke="#f4ece2" stroke-width="1.6" stroke-linejoin="round"/>`;
-    D.rmarks.forEach(m=>{const x=X(m.i),y=Y(m.elo);const right=x<W-140;g+=`<circle cx="${x}" cy="${y}" r="5" fill="${m.c}" stroke="#2a2420" stroke-width="2"/><text x="${right?x+9:x-9}" y="${m.dy>0?y+(right?18:30):y-9}" fill="${m.c}" font-size="13" font-weight="800" paint-order="stroke" stroke="#2a2420" stroke-width="4" text-anchor="${right?'start':'end'}">${esc(m.label)}</text>`});
+    pool.marks.forEach(m=>{const x=X(m.i),y=Y(m.elo);const right=x<W-140;g+=`<circle cx="${x}" cy="${y}" r="5" fill="${m.c}" stroke="#2a2420" stroke-width="2"/><text x="${right?x+9:x-9}" y="${m.dy>0?y+(right?18:30):y-9}" fill="${m.c}" font-size="13" font-weight="800" paint-order="stroke" stroke="#2a2420" stroke-width="4" text-anchor="${right?'start':'end'}">${esc(m.label)}</text>`});
     svg.setAttribute('viewBox',`0 0 ${W} ${H}`);svg.innerHTML=g};
   const ro=new ResizeObserver(draw);ro.observe(svg)}
 
@@ -414,6 +460,26 @@ function style(){
   const op=(el,a)=>bars(el,a.map(o=>({l:`${o.name} · ${o.n}`,v:o.score,c:o.score>=55?'cool':o.score<45?'hot':''})),100,r=>r.v.toFixed(0)+'%');
   op('opW',D.openings.white);op('opB',D.openings.black)}
 
+/* ---------- cycle ---------- */
+const day=s=>{const [y,m,d]=s.split('-');return `${+d} ${MON[+m-1]} ${y}`};
+const VD={improved:'Improved',worse:'Got worse',unclear:'Too close to call'};
+function cycle(){const C=D.cycle;if(!C||!C.focus.length){$('cycle').style.display='none';$('navCycle').style.display='none';return}
+  $('cyTitle').textContent=`Cycle ${C.n}: what to work on now`;
+  $('cyLede').textContent=`The skills below cost you the most in your ${C.base} most recent games. Study the lessons, solve the puzzles and play. Then ask Claude to refresh your chess coach, and see whether the numbers moved.`;
+  const ST={improving:'Improving, not proven yet',slipped:'Slipped back',learned:'Learned'};
+  $('fcards').innerHTML=C.focus.map(f=>`<div class="fcard">${ST[f.state]?`<span class="state ${f.state}">${ST[f.state]}</span>`:''}<h3>${esc(f.name)}</h3>
+    <div class="nums"><div><b>${esc(f.now)}</b><span>now</span></div><div class="goal"><b>${esc(f.goal)}</b><span>goal</span></div>${f.sofar!=null?`<div><b>${esc(f.sofar)}</b><span>since then</span></div>`:''}</div>
+    <div class="u">${esc(f.unit)}</div><p>${esc(f.habit)}</p>
+    <div class="btns">${f.puzzles?`<button class="pri" data-f="${esc(f.id)}">Practise (${f.puzzles})</button>`:''}${f.lesson?`<button data-ls="${esc(f.lesson)}">Read the lesson</button>`:''}</div></div>`).join('');
+  $('fcards').addEventListener('click',e=>{const b=e.target.closest('[data-f]'),l=e.target.closest('[data-ls]');
+    if(b){S.theme='focus:'+b.dataset.f;S.motif=null;S.idx=0;save();loadPuzzle();$('practice').scrollIntoView()}
+    if(l){const el=document.querySelector(`[data-lesson="${CSS.escape(l.dataset.ls)}"]`);if(el)el.scrollIntoView()}});
+  const left=Math.max(0,C.need-C.new);
+  $('cyprog').innerHTML=`${C.new?`${C.new} new games so far. `:''}${left?`Play ${left} ${C.new?'more ':''}games before asking for a refresh. With fewer, luck hides the change.`:'Enough new games to judge this cycle.'}<div class="bar"><i style="width:${Math.min(100,100*C.new/C.need)}%"></i></div>`;
+  const res=r=>`<div class="res"><h4>Cycle ${r.n}: how it went</h4><span class="note">${r.games} new games, ${day(r.opened)} to ${day(r.closed)}</span>${r.focus.map(f=>`<div class="r"><span>${esc(f.name)}<small>${esc(f.unit)}</small></span><span class="n">${esc(f.before??'?')} to ${esc(f.after??'?')}</span><span class="vd ${f.verdict}">${VD[f.verdict]}</span></div>`).join('')}${r.slipped.length?`<div class="r"><span>Slipped back: ${esc(r.slipped.join(', '))}</span></div>`:''}</div>`;
+  const kept=C.skills.filter(s=>s.state==='learned').map(s=>s.name);
+  $('cyres').innerHTML=(kept.length?`<p class="cyprog"><b class="state learned">Learned, still watched:</b> ${esc(kept.join(', '))}</p>`:'')+(C.past.length?res(C.past[0]):'')+(C.past.length>1?`<details class="old"><summary>Earlier cycles</summary>${C.past.slice(1).map(res).join('')}</details>`:'')}
+
 /* ---------- plan ---------- */
 function plan(){
   $('planLede').textContent=D.plan.lede;
@@ -424,21 +490,23 @@ function plan(){
 /* ---------- lessons ---------- */
 function lessons(){const L=D.lessons||[];if(!L.length){$('lessons').style.display='none';return}
   $('lessLede').textContent=D.lessLede||'';
-  $('lgrid').innerHTML=L.map((l,k)=>`<div class="lesson"><div class="board" id="lb${k}"></div>
+  const now=Math.max(...L.map(l=>l.cycle||1));const html=L.map((l,k)=>`<div class="lesson" data-lesson="${esc(l.id)}"><div class="board" id="lb${k}"></div>
     <div class="key"><i style="background:#c8372d"></i>your move <i style="background:#2d7d4f;margin-left:10px"></i>the better move</div>
-    <span class="k${l.kind==='missed'?' m':''}">${l.kind==='missed'?'Missed':'Walked into'}: ${esc(l.label.toLowerCase())} · ${l.count} times in your games</span>
+    <span class="k${l.kind==='missed'?' m':''}">${l.kind==='missed'?'Missed':'Walked into'}: ${esc(l.label.toLowerCase())} · ${l.count} times in your games${l.skill?' · this cycle\u2019s focus'.replace('this',(l.cycle||1)===now?'this':'an earlier'):''}</span>
     <h3>${esc(l.title)}</h3><p>${esc(l.text)}</p>
     ${l.kind==='allowed'?`<button data-l="${k}" aria-pressed="false">Show their reply</button>`:''}
-    <span class="meta">vs ${esc(l.g.opp)} · ${esc(l.g.date)} · move ${l.g.no} · <a href="${esc(l.g.link)}" target="_blank" rel="noopener">open the game</a></span></div>`).join('');
+    <span class="meta">vs ${esc(l.g.opp)} · ${esc(l.g.date)} · move ${l.g.no} · <a href="${esc(l.g.link)}" target="_blank" rel="noopener">open the game</a></span></div>`);
+  $('lgrid').innerHTML=html.filter((_,k)=>(L[k].cycle||1)===now).join('');const older=html.filter((_,k)=>(L[k].cycle||1)<now);
+  if(older.length)$('lgrid2').innerHTML=older.join('');else $('lold').style.display='none';
   const boards=L.map((l,k)=>{const b=Board($('lb'+k),{flip:l.me==='b'});b.set(l.fen,{marks:lastMarks(l.last),arrows:[[l.played,'#c8372d'],[l.best,'#2d7d4f']]});return b});
-  $('lgrid').addEventListener('click',e=>{const bt=e.target.closest('[data-l]');if(!bt)return;const k=+bt.dataset.l,l=L[k],on=bt.getAttribute('aria-pressed')!=='true';bt.setAttribute('aria-pressed',on);bt.textContent=on?'Back to your move':'Show their reply';
+  $('lessons').addEventListener('click',e=>{const bt=e.target.closest('[data-l]');if(!bt)return;const k=+bt.dataset.l,l=L[k],on=bt.getAttribute('aria-pressed')!=='true';bt.setAttribute('aria-pressed',on);bt.textContent=on?'Back to your move':'Show their reply';
     if(on)boards[k].set(l.fen_after,{marks:lastMarks(l.played),arrows:[[l.reply,'#c8372d']]});else boards[k].set(l.fen,{marks:lastMarks(l.last),arrows:[[l.played,'#c8372d'],[l.best,'#2d7d4f']]})})}
 
 /* ---------- progress ---------- */
 function progressSec(){const M=D.months||[];if(M.length<2){$('progress').style.display='none';return}
   $('progLede').textContent=D.progLede||'';$('progNote').textContent=D.progNote||'';
   const spec=[['Blunders per game','bl',true,v=>v.toFixed(2)],['Loose pieces given away per game','free',true,v=>v.toFixed(2)],['Opponent blunders you punished','punish',false,v=>v.toFixed(0)+'%'],['Accuracy','acc',false,v=>v.toFixed(1)+'%']];
-  const ml=m=>{const [y,mo]=m.split('-');return ['Jan','Feb','Mar','Apr','May','Jun','Jul','Aug','Sep','Oct','Nov','Dec'][+mo-1]+' '+y.slice(2)};
+  const ml=m=>{const [y,mo]=m.split('-');return MON[+mo-1]+' '+y.slice(2)};
   $('minis').innerHTML=spec.map(([t,k,lower,f])=>{const a=M.filter(m=>m[k]!==null&&m[k]!==undefined);if(a.length<2)return'';const vs=a.map(m=>m[k]);const mx=Math.max(...vs),mn=Math.min(...vs);
     const last=vs[vs.length-1],avg=vs.slice(0,-1).reduce((x,y)=>x+y,0)/(vs.length-1),d=last-avg,good=lower?d<0:d>0;
     return `<div class="mini"><h3>${t}</h3><div class="v">${f(last)}</div><div class="d ${Math.abs(d)<1e-9?'':good?'good':'bad'}">${(good?'better':'worse')+' than your average ('+f(avg)+')'}</div>
@@ -453,20 +521,22 @@ const addDays=(s,n)=>{const [y,m,d]=s.split('-').map(Number);return ymd(new Date
 const GAP=[1,2,4,8,16,32];
 function grade(p,good){const t=today();const o=S.srs[p.id]||{b:0};if(o.t===t)return;const b=good?Math.min((o.b||0)+1,5):0;S.srs[p.id]={b,d:addDays(t,GAP[b]),t};S.log[t]=(S.log[t]||0)+1;save()}
 function streak(){let d=today();if(!S.log[d])d=addDays(d,-1);let n=0;while(S.log[d]){n++;d=addDays(d,-1)}return n}
+const focusIds=()=>D.cycle?D.cycle.focus.map(f=>f.id):[];
+const inTheme=(p,t)=>t==='all'||(t.startsWith('focus:')?(p.sk||[]).includes(t.slice(6)):p.th===t);
 function dailyList(){const t=today();const byId=Object.fromEntries(D.puzzles.map(p=>[p.id,p]));
   if(!S.daily||S.daily.d!==t||!S.daily.ids.every(i=>byId[i])){const due=D.puzzles.filter(p=>S.srs[p.id]&&S.srs[p.id].d<=t).sort((a,b)=>S.srs[a.id].b-S.srs[b.id].b);
-    const fresh=D.puzzles.filter(p=>!S.srs[p.id]);const groups={};fresh.forEach(p=>(groups[p.th]=groups[p.th]||[]).push(p));const order=Object.values(groups);const mix=[];
+    const fresh=D.puzzles.filter(p=>!S.srs[p.id]);const groups={};const fo=focusIds();fresh.forEach(p=>{const f=(p.sk||[]).find(x=>fo.includes(x));const k=f?'0'+f:p.th;(groups[k]=groups[k]||[]).push(p)});const order=Object.entries(groups).sort((a,b)=>(b[0][0]==='0')-(a[0][0]==='0')).map(x=>x[1]);const mix=[];
     for(let k=0;mix.length<fresh.length;k++)order.forEach(g=>{if(g[k])mix.push(g[k])});
     S.daily={d:t,ids:due.slice(0,10).concat(mix).slice(0,10).map(p=>p.id)};save()}
   return S.daily.ids.map(i=>byId[i])}
 let KEY='coach.v1';
 const save=()=>{try{localStorage.setItem(KEY,JSON.stringify(S))}catch(e){}};
 let PB,P,cur,tries=0,sel=null,locked=false,hintOn=false;
-const list=()=>S.theme==='daily'?dailyList():D.puzzles.filter(p=>(S.theme==='all'||p.th===S.theme)&&(!S.motif||(p.tags||[]).includes(S.motif)));
+const list=()=>S.theme==='daily'?dailyList():D.puzzles.filter(p=>inTheme(p,S.theme)&&(!S.motif||(p.tags||[]).includes(S.motif)));
 function chips(){const t0=today();const dl=dailyList();const doneToday=dl.filter(p=>S.srs[p.id]&&S.srs[p.id].t===t0).length;
-  const all=[{id:'daily',name:'Today\u2019s 10'},{id:'all',name:'All'}].concat(D.themes);
+  const all=[{id:'daily',name:'Today\u2019s 10'},{id:'all',name:'All'}].concat(D.cycle?D.cycle.focus.map(f=>({id:'focus:'+f.id,name:'Focus: '+f.name})):[],D.themes);
   $('chips').innerHTML=all.map(t=>{if(t.id==='daily')return `<button class="chip" aria-pressed="${S.theme==='daily'}" data-t="daily">${esc(t.name)}<small>${doneToday}/${dl.length}</small></button>`;
-    const ps=D.puzzles.filter(p=>t.id==='all'||p.th===t.id);if(!ps.length)return'';const s=ps.filter(p=>S.solved[p.id]).length;return `<button class="chip" aria-pressed="${S.theme===t.id}" data-t="${t.id}">${esc(t.name)}<small>${s}/${ps.length}</small></button>`}).join('');
+    const ps=D.puzzles.filter(p=>inTheme(p,t.id));if(!ps.length)return'';const s=ps.filter(p=>S.solved[p.id]).length;return `<button class="chip" aria-pressed="${S.theme===t.id}" data-t="${esc(t.id)}">${esc(t.name)}<small>${s}/${ps.length}</small></button>`}).join('');
   const ML=D.motifLabels||{};const mc={};D.puzzles.forEach(p=>(p.tags||[]).forEach(x=>mc[x]=(mc[x]||0)+1));
   const ms=Object.entries(mc).filter(([k,n])=>n>=3&&ML[k]).sort((a,b)=>b[1]-a[1]);
   $('mchips').innerHTML=ms.length?`<span style="align-self:center;font-size:14px;color:var(--mute);margin-right:4px">Train one tactic:</span>`+ms.map(([k,n])=>`<button class="chip" aria-pressed="${S.motif===k&&S.theme!=='daily'}" data-m="${k}">${esc(ML[k])}<small>${n}</small></button>`).join(''):'';
@@ -518,7 +588,7 @@ function best(){RB=Board($('rboard'));
   loadGame();moments()}
 function loadGame(){S.best=Math.min(S.best,D.best.length-1);G=D.best[S.best];RB.flip=G.me==='b';
   document.querySelectorAll('.gcard').forEach(b=>b.setAttribute('aria-pressed',+b.dataset.k===S.best));
-  $('gsum').innerHTML=`<h3>${esc(G.title)}</h3><div class="meta">${G.me==='w'?'White':'Black'} vs ${esc(G.opp)} (${G.oppElo}) · ${esc(G.date)} · ${esc(G.open)} · ${esc(G.res)} · <a href="${esc(G.link)}" target="_blank" rel="noopener">on chess.com</a></div><p>${esc(G.sum)}</p>`;
+  $('gsum').innerHTML=`<h3>${esc(G.title)}</h3><div class="meta">${G.me==='w'?'White':'Black'} vs ${esc(G.opp)} (${G.oppElo}) · ${esc(G.date)} · ${esc(G.open)} · ${esc(G.res)} · <a href="${esc(G.link)}" target="_blank" rel="noopener">open the game</a></div><p>${esc(G.sum)}</p>`;
   let h='';for(let i=0;i<G.sans.length;i+=2){h+=`<span>${G.no0+i/2}.</span>`;for(const j of [i,i+1]){if(j>=G.sans.length){h+='<span></span>';continue}const n=G.notes[j];const mine=(j%2===0)===(G.me==='w');const s=n&&SUP[n.tag]?`<sup class="${['mistake','blunder','inacc'].includes(n.tag)?'b':'g'}">${SUP[n.tag]}</sup>`:'';h+=`<button data-p="${j+1}" class="${mine?'mine':''}">${esc(G.sans[j])}${s}</button>`}}
   $('mlist').innerHTML=h;go(Math.min(S.ply,G.sans.length));drawGraph()}
 function go(p){p=Math.max(0,Math.min(G.sans.length,p));S.ply=p;save();
@@ -543,7 +613,7 @@ function moments(){$('moments').innerHTML=D.moments.map((m,k)=>`<div class="mom"
 
 function boot(data){D=data;KEY='coach.'+D.who.user.toLowerCase();try{Object.assign(S,JSON.parse(localStorage.getItem(KEY)||'{}'))}catch(e){}
   S.srs=S.srs||{};S.log=S.log||{};S.daily=S.daily||{d:'',ids:[]};S.solved=S.solved||{};
-  overview();style();lessons();plan();progressSec();
+  overview();cycle();style();lessons();plan();progressSec();
   if(D.puzzles.length)practice();else $('practice').style.display='none';
   if(D.best.length)best();else{$('gpick').style.display='none';document.querySelector('.replay').style.display='none'}
   if(!D.moments.length){const m=$('moments');m.previousElementSibling.style.display='none';m.previousElementSibling.previousElementSibling.style.display='none'}

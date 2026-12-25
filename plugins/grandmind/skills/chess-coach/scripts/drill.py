@@ -13,7 +13,7 @@ Filters combine. --kind: missed (chances you didn't take), mistakes (your blunde
 """
 import argparse, json, os, re, sys
 import chess, chess.engine
-from lib import load, dump, load_evals, find_engine, gdt
+from lib import load, dump, load_evals, find_engine, gdt, short_id
 from rows import build_rows
 from motifs import motifs_of_move, LABEL
 from puzzles import make_puzzle
@@ -78,7 +78,7 @@ def main(a):
         if r["gi"] in seen: continue
         pz = make_puzzle(eng, G, r, rule, a.depth, tid, TASK[rule])
         if pz:
-            pz["id"] = f"{tid}-{r['gi']}-{r['ply']}"; out.append(pz); seen.add(r["gi"])
+            pz["id"] = f"{tid}-{short_id(G[r['gi']])}-{r['ply']}"; out.append(pz); seen.add(r["gi"])
     eng.quit()
     parts = [a.opening and f"opening contains '{a.opening}'", a.color and f"as {a.color.title()}", a.phase and {"open": "opening", "mid": "middlegame", "end": "endgame"}[a.phase],
              a.motif and LABEL.get(want_motif, a.motif).lower(), a.since and f"since {a.since}", a.until and f"until {a.until}",
