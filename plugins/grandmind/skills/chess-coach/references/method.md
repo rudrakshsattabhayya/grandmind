@@ -3,7 +3,7 @@
 Use this when checking or rewriting `narrative.json`, so the text stays true to the data.
 
 ## Engine pass (`analyze.py`)
-- Stockfish evaluates the position before every move, from White's side, at a fixed node budget (10k by default). It records the centipawn score (mates are encoded as ±(10000 − plies)) and its best move.
+- Stockfish evaluates the position before every move, from White's side, at a fixed node budget (10k by default). It records the centipawn score (mates are encoded as ±(10000 − moves to mate)) and its best move.
 - **Winning chances** (0–100%) come from the Lichess formula `50 + 50·(2/(1+e^(−0.00368·cp)) − 1)`.
 - **Move accuracy** is `103.17·e^(−0.0435·drop) − 3.17`, where drop is the fall in the mover's winning chances (Lichess formula). Game accuracy is the mean over the player's moves. It runs high in one-sided games.
 - **Thresholds:** a blunder is a drop of 20 or more points, a mistake 10–20, an inaccuracy 5–10.
@@ -28,6 +28,29 @@ Use this when checking or rewriting `narrative.json`, so the text stays true to 
 | `peak`, `low` | ignore the first ~5% (max 20) of rated games, which are often provisional |
 
 Score = (wins + ½ draws) / games.
+
+## Several sites and formats
+- Accounts on both sites are read as one player. Formats use each site's own limits: 5+5 is rapid on Lichess and blitz on chess.com.
+- Ratings are never mixed: each site and format has its own chart. The text uses the one played most.
+- Clock shares use each game's own starting time.
+
+## The coaching cycle (`skills.py`, `cycle.py`)
+Every skill is failures over chances, counted per time format:
+
+| skill | a failure | a chance |
+|---|---|---|
+| `avoid-<tactic>` | the game has a blunder whose best reply uses that tactic | every game |
+| `find-<tactic>` | the tactic was the best move and the reply lost 15+ points | the opponent blundered, or a forced mate appeared, and that tactic was the best move |
+| `phase-open/mid/end` | a blunder | a move in a balanced position in that phase |
+| `punish` | an opponent's blunder answered with a 15+ point drop | an opponent's blunder |
+| `convert` | not won | a game that reached 90% winning chances |
+| `clock` | lost on time | every game |
+
+- **Focus:** two tactics and one broader skill. Skills that slipped come first, then ones improving but not proven, then those that cost the most winning chances per game. The baseline is the latest 400 games. A skill needs at least 5 failures and 20 chances. One that made no progress in two cycles gives way to others.
+- **Goal:** 20% fewer failures than the baseline.
+- **Verdict:** after `--min-new` new games, the baseline is reweighted to the new mix of formats, so playing more blitz doesn't look like getting worse. `improved` or `worse` needs at least 90% confidence in the direction and a change of 10% or more. Anything else is `unclear`, which means the data can't tell, not that nothing changed.
+- **Learned:** improved in two cycles, or once by 30% or more with 97.5% confidence. If a later cycle is at least 15% worse than that level with 90% confidence, the skill has `slipped` and comes back.
+- Opponents get stronger as the rating rises, so a steady number at a higher rating is progress too.
 
 ## Card rules (`build_app.py`)
 Strengths appear when the data supports them: checkmates make up at least 25% of wins; wins from lost positions reach at least 8% of such games (with at least 20 of them); conversion is at least 80%; an opening scores at least 53% over at least 20 games; on-time losses are at most 4%; the player bounces back after losses. Up to 4 are shown.
@@ -81,12 +104,13 @@ These are heuristics over a single move. Puzzles look at the first five plies of
 - **Check-in:** the last 30 days before the latest game, compared with the 90 days before that.
 
 ## Lessons (`lessons.py`)
-- One recent example for each of the 3 tactics the player most often walks into, and the 2 they most often miss.
+- First, one lesson for each focus skill of the open cycle (none for the clock).
+- Then one recent example for each of the 3 tactics the player most often walks into, and the 2 they most often miss.
 - The position must still have been playable (35–85% before the blunder, or ≥70% after the opponent's mistake).
 - Each lesson stores the move played, the best move and its line, and the refutation line, all at depth 16. Claude's explanation must stay within those facts.
 
 ## Spaced repetition (app)
-- Today's 10 puts puzzles that are due first (lowest box first), then fresh ones, mixed across themes.
+- Today's 10 puts puzzles that are due first (lowest box first), then fresh ones, this cycle's focus first and then mixed across themes.
 - A puzzle solved on the first try, without the hint, moves up a box: it comes back after 2, 4, 8, 16, then 32 days.
 - Any miss, hint or "show answer" sends it back to box 0, so it returns tomorrow.
 - Each puzzle is graded once per day. A streak is consecutive days with at least one puzzle done.

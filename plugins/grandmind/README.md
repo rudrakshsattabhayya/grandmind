@@ -13,6 +13,7 @@ Most chess sites review one game at a time, or cap you at a few dozen or a thous
 - **Diagnose.** Stockfish checks every move of your games. You get your strengths and weaknesses with numbers behind them, and a profile of your tactical blind spots: the forks, pins, loose pieces and mates you walk into or miss.
 - **Train.** A daily set of 10 puzzles taken from positions in your own games, with spaced repetition so missed puzzles come back. Lessons explain your most expensive mistakes in plain words.
 - **Re-measure.** A monthly scorecard of your habits (blunders, loose pieces, punished mistakes, accuracy) and a coach's note on what changed.
+- **Repeat.** Each cycle works on three skills. When you ask for a refresh, your new games show whether each one improved, and the next cycle starts from there.
 - **Talk.** Ask Claude follow-up questions about your games, or ask for custom drills, for example "forks I missed as Black in the Caro-Kann".
 - **Celebrate.** A replay of your best games, with praise for your best moves.
 
@@ -36,10 +37,12 @@ On older versions of Claude Code, add the marketplace first, then install:
 After installing the plugin, ask Claude something like:
 
 - "Coach me at chess. My chess.com username is magnus."
-- "Analyse my Lichess games and tell me what I keep doing wrong."
+- "Analyse my last 300 rapid games on Lichess and tell me what I keep doing wrong."
+- "Coach me on my blitz and rapid games from the last six months. I play on both chess.com and Lichess."
+- "Refresh my chess coach." (after you've played more games)
 - "Here is a PGN of my games. Build me a training plan."
 
-Claude runs the analysis, then gives you the coach as a single web page (`coach.html`). You can open it on a phone or a computer, with no extra sign-up and no subscription.
+You choose the timeframe, the number of games and the time formats; Claude asks if you don't say. Claude runs the analysis, then gives you the coach as a single web page (`coach.html`). You can open it on a phone or a computer, with no extra sign-up and no subscription.
 
 ## What the plugin runs, fetches and stores
 

@@ -9,12 +9,12 @@ Writes into --out:
 Resumable: rerun the same command and finished games are skipped.
 
 Usage:
-  python analyze.py --pgn games.pgn --user NAME --out work/ [--category rapid] [--max-games 800]
+  python analyze.py --pgn games.pgn --user NAME --out work/ [--category rapid,blitz] [--max-games 800]
                     [--nodes 10000] [--workers N] [--tz 5.5] [--engine PATH]
 """
 import argparse, collections, json, os, sys, time, multiprocessing as mp
 import chess, chess.engine
-from lib import read_games, find_engine, score_cp, dump, game_id
+from lib import read_games, find_engine, score_cp, dump, game_id, and_list, FORMATS
 
 _eng = None
 def _init(engine_path):
@@ -42,10 +42,10 @@ def _work(args):
 
 if __name__ == "__main__":
     ap = argparse.ArgumentParser()
-    ap.add_argument("--pgn", required=True); ap.add_argument("--user", required=True)
+    ap.add_argument("--pgn", required=True); ap.add_argument("--user", required=True, help="username; for several accounts: chess.com:anna,lichess:anna_b")
     ap.add_argument("--out", default="work")
-    ap.add_argument("--category", help="bullet/blitz/rapid/classical; default: the one played most")
-    ap.add_argument("--max-games", type=int, default=0, help="analyse only the most recent N games of that category")
+    ap.add_argument("--category", help="bullet/blitz/rapid/classical, comma-separated for several, or all; default: the one played most")
+    ap.add_argument("--max-games", type=int, default=0, help="analyse only the most recent N games of those categories")
     ap.add_argument("--nodes", type=int, default=10000, help="engine nodes per position (10000 is fine below ~2000 Elo)")
     ap.add_argument("--workers", type=int, default=max(1, os.cpu_count() or 1))
     ap.add_argument("--tz", type=float, default=None, help="player's UTC offset in hours (e.g. 5.5), for time-of-day stats")
@@ -58,16 +58,23 @@ if __name__ == "__main__":
     if not games:
         sys.exit(f"No standard games for '{a.user}' in {a.pgn}. Check the username spelling.")
     cats = collections.Counter(g["cat"] for g in games if g["cat"] != "daily")
-    cat = a.category or (cats.most_common(1)[0][0] if cats else "daily")
-    pool_idx = [k for k, g in enumerate(games) if g["cat"] == cat and g["plies"] >= 2]
+    want = a.category or (cats.most_common(1)[0][0] if cats else "daily")
+    want = list(FORMATS) if want == "all" else [c.strip() for c in want.lower().split(",") if c.strip()]
+    if set(want) - {*FORMATS, "daily"}:
+        sys.exit(f"Unknown time format in '{a.category}'. Choose from {', '.join(FORMATS)} or all.")
+    want = sorted((c for c in want if any(g["cat"] == c for g in games)), key=lambda c: -cats[c])
+    if not want:
+        sys.exit(f"No {a.category} games in {a.pgn}. It has: {dict(cats)}")
+    cat = and_list(want)
+    pool_idx = [k for k, g in enumerate(games) if g["cat"] in want and g["plies"] >= 2]
     if a.max_games:
         pool_idx = pool_idx[-a.max_games:]
     pool_set = set(pool_idx)
     for k, g in enumerate(games):
         g["analyse"] = k in pool_set
-    bases = collections.Counter((g["base"], g["inc"]) for g in games if g["cat"] == cat)
+    bases = collections.Counter((g["base"], g["inc"]) for g in games if g["cat"] in want)
     (base, inc), _ = bases.most_common(1)[0]
-    meta = dict(user=games[-1]["me"] or a.user, category=cat, base=base, inc=inc, tz=a.tz or 0.0, tz_given=a.tz is not None, nodes=a.nodes,
+    meta = dict(user=games[-1]["me"] or a.user, category=cat, cats=want, base=base, inc=inc, tz=a.tz or 0.0, tz_given=a.tz is not None, nodes=a.nodes,
                 counts=dict(cats), n_games=len(games), games=games)
     dump(meta, os.path.join(a.out, "meta.json"))
 

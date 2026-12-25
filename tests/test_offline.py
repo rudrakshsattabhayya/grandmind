@@ -4,7 +4,7 @@ so the same input always gives the same numbers.
     pip install chess
     python -m unittest discover -s tests -v
 """
-import json, os, shutil, subprocess, sys, tempfile, unittest, zipfile
+import contextlib, datetime, io, json, os, shutil, subprocess, sys, tempfile, unittest, zipfile
 
 ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 SKILL = os.path.join(ROOT, "plugins", "grandmind", "skills", "chess-coach")
@@ -14,7 +14,7 @@ EVALS = os.path.join(ROOT, "tests", "fixtures", "sample-evals.jsonl")
 sys.path.insert(0, SCRIPTS)
 
 import chess
-import lib, motifs
+import coach, cycle, fetch_games as F, history, lib, motifs, skills
 
 
 class Scoring(unittest.TestCase):
@@ -30,7 +30,8 @@ class Scoring(unittest.TestCase):
 
     def test_mate_wording(self):
         self.assertEqual(lib.fmt_cp(9999), "mate in 1")
-        self.assertEqual(lib.fmt_cp(9997), "mate in 2")
+        self.assertEqual(lib.fmt_cp(9997), "mate in 3")      # the engine counts mates in moves
+        self.assertEqual(lib.fmt_cp(-9998), "you get mated in 2")
         self.assertEqual(lib.fmt_cp(150), "+1.5")
 
     def test_time_controls(self):
@@ -38,6 +39,12 @@ class Scoring(unittest.TestCase):
         self.assertEqual(lib.parse_tc("180+2"), (180, 2, "blitz"))
         self.assertEqual(lib.parse_tc("60"), (60, 0, "bullet"))
         self.assertEqual(lib.parse_tc("1/86400")[2], "daily")
+
+    def test_sites_name_formats_differently(self):
+        self.assertEqual(lib.parse_tc("300+5", "lichess")[2], "rapid")
+        self.assertEqual(lib.parse_tc("300+5", "chess.com")[2], "blitz")
+        self.assertEqual(lib.parse_tc("1800+20", "lichess")[2], "classical")
+        self.assertEqual(lib.parse_tc("1800+20", "chess.com")[2], "rapid")
 
     def test_opening_families(self):
         self.assertEqual(lib.opening_family("Sicilian Defense: Najdorf Variation"), "Sicilian Defense")
@@ -120,8 +127,154 @@ class SampleGames(unittest.TestCase):
         self.run_script("player_stats.py")
         self.assertEqual(lib.load(os.path.join(self.out, "stats.json")), self.stats)
 
+    def test_cycle_page_save_and_restore(self):
+        self.run_script("cycle.py", "--today", "2026-06-01")
+        state = cycle.load_state(self.out); focus = state["cycles"][0]["focus"]
+        self.assertEqual((len(state["cycles"]), len(focus)), (1, 3))
+        self.run_script("build_app.py", "--name", "Sample")
+        with open(os.path.join(self.out, "coach.html"), encoding="utf-8") as f: html = f.read()
+        self.assertIn('"cycle":{"n":1', html); self.assertIn(skills.SKILLS[focus[0]]["name"], html)
+        lib.dump(dict(accounts=["SamplePlayer"], formats=["rapid"]), os.path.join(self.out, "config.json"))
+        d = tempfile.mkdtemp(); self.addCleanup(shutil.rmtree, d); kept, back = os.path.join(d, "kept"), os.path.join(d, "back")
+        history.save(self.out, kept)
+        index = lib.load(os.path.join(kept, "index.json"))["files"]
+        self.assertTrue(all(x["tags"] and os.path.exists(os.path.join(kept, x["file"])) for x in index))
+        self.assertTrue([x for x in index if "cycle-01" in x["tags"] and focus[0] in x["tags"]])
+        history.restore(kept, back)
+        for n in ("cycles.json", "evals.jsonl", "config.json"):
+            with open(os.path.join(self.out, n), "rb") as a, open(os.path.join(back, n), "rb") as b: self.assertEqual(a.read(), b.read(), n)
+        with self.assertRaises(SystemExit): history.restore(kept, back)      # never over an existing coach
+
     def test_checkin_runs(self):
         self.assertTrue(self.run_script("checkin.py").strip())
+
+
+def pgn(n, date, site="chess.com", white="anna", black="bob", tc="180", result="1-0", extra=""):
+    link = f"https://www.chess.com/game/live/{n}" if site == "chess.com" else f"https://lichess.org/g{n}"
+    head = f'[Event "x"]\n[Site "{"Chess.com" if site == "chess.com" else link}"]\n[White "{white}"]\n[Black "{black}"]\n[Result "{result}"]\n' \
+           f'[UTCDate "{date}"]\n[UTCTime "10:00:{n % 60:02d}"]\n[TimeControl "{tc}"]\n{extra}'
+    return head + (f'[Link "{link}"]\n' if site == "chess.com" else "") + f"\n1. e4 e5 2. Nf3 {result}"
+
+
+class Choosing(unittest.TestCase):
+    """The person picks the games: how many, from when, and which time formats."""
+    today = datetime.date(2026, 3, 31)
+
+    def test_dates(self):
+        w = lambda s, **k: F.parse_when(s, today=self.today, **k).isoformat()
+        self.assertEqual(w("30d"), "2026-03-01")
+        self.assertEqual(w("1m"), "2026-02-28")          # no 31 February
+        self.assertEqual(w("1y"), "2025-03-31")
+        self.assertEqual((w("2026-02"), w("2026-02", end=True)), ("2026-02-01", "2026-02-28"))
+        for bad in ("soon", "2026-13", "2026-02-31"):
+            with self.assertRaises(SystemExit): F.parse_when(bad)
+
+    def test_formats(self):
+        self.assertEqual(F.parse_formats("Rapid, blitz"), ["rapid", "blitz"])
+        self.assertEqual(F.parse_formats("all"), list(lib.FORMATS))
+        with self.assertRaises(SystemExit): F.parse_formats("fast")
+
+    def test_select(self):
+        g = [pgn(1, "2026.01.01"), pgn(2, "2026.01.02", tc="600"), pgn(3, "2026.01.03"), pgn(4, "2026.01.04", tc="60"),
+             pgn(5, "2026.01.05", result="*"), pgn(6, "2026.01.06", extra='[Variant "Chess960"]\n'), pgn(7, "2026.01.07", tc="1/86400")]
+        ids = lambda x: [int(F.headers(t)["Link"].rsplit("/")[-1]) for t in x]
+        self.assertEqual(ids(F.select(g[::-1], ["blitz", "rapid"])), [1, 2, 3])
+        self.assertEqual(ids(F.select(g, ["blitz", "rapid"], 2)), [2, 3])
+        self.assertEqual(ids(F.select(g, ["blitz"], None, datetime.date(2026, 1, 2))), [3])
+        self.assertEqual(ids(F.select(g, ["blitz"], None, None, datetime.date(2026, 1, 2))), [1])
+
+    def test_merge_drops_repeats(self):
+        a, b = pgn(1, "2026.01.01"), pgn(2, "2026.01.02", site="lichess")
+        self.assertEqual(F.merge([a], [a, b, b]), [a, b])
+
+    def test_downloads_stop_early_and_filter(self):
+        asked = []
+        def get(url, accept=None):
+            asked.append(url)
+            if url.endswith("archives"): return json.dumps(dict(archives=[f"https://api.chess.com/pub/player/anna/games/2026/{m:02d}" for m in (1, 2, 3)]))
+            if "lichess" in url: return pgn(9, "2026.03.09", site="lichess")
+            m = int(url.split("/")[-2]); return "\n\n\n".join(pgn(10 * m + k, f"2026.{m:02d}.0{k}", tc="600" if k == 1 else "180") for k in (1, 2, 3))
+        real, F.get = F.get, get
+        try:
+            with contextlib.redirect_stderr(io.StringIO()):
+                got = F.chesscom("Anna", ["blitz"], 3)
+            self.assertEqual([F.headers(g)["UTCDate"] for g in got], ["2026.02.03", "2026.03.02", "2026.03.03"])
+            self.assertFalse([u for u in asked if "/01/" in u])     # January was never needed
+            self.assertEqual(len(F.lichess("anna", ["blitz", "rapid"], 5, datetime.date(2026, 3, 1))), 1)
+            self.assertIn("perfType=blitz%2Crapid", asked[-1]); self.assertIn("max=5", asked[-1]); self.assertIn("since=1772323200000", asked[-1])
+        finally:
+            F.get = real
+
+    def test_two_accounts_are_one_player(self):
+        d = tempfile.mkdtemp(); self.addCleanup(shutil.rmtree, d); p = os.path.join(d, "g.pgn")
+        # on Lichess "anna" is a stranger: the player is called anna_b there
+        F.write_pgn(p, [pgn(1, "2026.01.01"), pgn(2, "2026.01.02", "lichess", "anna", "anna_b"), pgn(3, "2026.01.03", "lichess", "anna", "carl"), pgn(1, "2026.01.01")])
+        g = lib.read_games(p, ["chess.com:Anna", "lichess:anna_b"])
+        self.assertEqual([(x["site"], x["white"], x["result"]) for x in g], [("chess.com", True, "W"), ("lichess", False, "L")])
+
+    def test_start_asks_instead_of_guessing(self):
+        for args, word in ((["--chesscom", "anna"], "which games, which time formats"), (["--chesscom", "anna", "--max-games", "50"], "which time formats"), (["--all", "--format", "all"], "username")):
+            p = subprocess.run([sys.executable, os.path.join(SCRIPTS, "coach.py"), "start", "--out", "/nonexistent/x", *args], capture_output=True, text=True)
+            self.assertEqual(p.returncode, 2); self.assertIn(word, p.stderr)
+
+
+class Cycles(unittest.TestCase):
+    """The coaching cycle on made-up results, so the right verdict is known."""
+
+    def play(self, n, start=0, cat="blitz", **rates):
+        """n games where skill s fails at the given rate, spread evenly: avoid_fork=0.3 fails in 3 of 10 games."""
+        for i in range(start, start + n):
+            d = datetime.datetime(2026, 1, 1) + datetime.timedelta(hours=i)
+            self.G.append(dict(site="chess.com", me="anna", cat=cat, date=d.strftime("%Y.%m.%d"), time=d.strftime("%H:%M:%S")))
+            m = {s: [0, 0, 0.0] for s in skills.SKILLS}; k = i - start
+            for s, r in rates.items():
+                hit = int((k + 1) * r) - int(k * r); m[s.replace("_", "-")] = [hit, 1, 0.3 * hit]
+            self.M[len(self.G) - 1] = m
+
+    def setUp(self):
+        self.G, self.M, self.state = [], {}, dict(version=1, cycles=[], skills={})
+
+    def go(self, day, **k): return cycle.advance(self.state, self.G, self.M, f"2026-06-{day:02d}", **k)
+    def of(self, s): return self.state["skills"][s]["state"]
+    def last(self, s): return self.state["cycles"][-2]["result"]["focus"][s]["verdict"]
+
+    def test_focus_is_what_costs_most(self):
+        self.play(200, avoid_fork=0.4, avoid_pin=0.1, find_mate=0.3, avoid_skewer=0.01, phase_mid=0.3, punish=0.2)
+        self.assertEqual(self.go(1), "opened")
+        self.assertEqual(self.state["cycles"][0]["focus"], ["avoid-fork", "find-mate", "phase-mid"])
+
+    def test_waits_for_enough_games_and_is_safe_to_rerun(self):
+        self.play(200, avoid_fork=0.4); self.go(1); before = json.dumps(self.state["cycles"][0]["baseline"])
+        self.assertEqual(self.go(2), "waiting")
+        self.play(49, 200, avoid_fork=0.0); self.assertEqual(self.go(3), "waiting"); self.assertEqual(self.go(3), "waiting")
+        self.assertEqual((len(self.state["cycles"]), self.state["cycles"][0]["new_games"]), (1, 49))
+        self.assertEqual(json.dumps(self.state["cycles"][0]["baseline"]), before)
+        self.play(1, 249, avoid_fork=0.0); self.assertEqual(self.go(4), "judged"); self.assertEqual(self.go(4), "waiting")
+        self.assertEqual(len(self.state["cycles"]), 2)
+
+    def test_no_change_is_not_called_progress(self):
+        self.play(300, avoid_fork=0.3); self.go(1); self.play(60, 300, avoid_fork=0.28); self.go(2)
+        self.assertEqual(self.last("avoid-fork"), "unclear"); self.assertEqual(self.of("avoid-fork"), "learning")
+
+    def test_learn_hold_and_slip(self):
+        self.play(300, avoid_fork=0.4); self.go(1)
+        self.play(100, 300, avoid_fork=0.3); self.go(2)
+        self.assertEqual((self.last("avoid-fork"), self.of("avoid-fork")), ("improved", "improving"))
+        self.assertIn("avoid-fork", self.state["cycles"][-1]["focus"])          # confirm it before moving on
+        self.play(100, 400, avoid_fork=0.1); self.go(3); self.assertEqual(self.of("avoid-fork"), "learned")
+        self.assertNotIn("avoid-fork", self.state["cycles"][-1]["focus"])
+        self.play(100, 500, avoid_fork=0.12); self.go(4); self.assertEqual(self.of("avoid-fork"), "learned")     # noise doesn't undo it
+        self.play(100, 600, avoid_fork=0.4); self.go(5); self.assertEqual(self.of("avoid-fork"), "slipped")
+        self.assertEqual(self.state["cycles"][-1]["focus"][0], "avoid-fork")
+
+    def test_worse(self):
+        self.play(300, avoid_fork=0.2); self.go(1); self.play(100, 300, avoid_fork=0.5); self.go(2)
+        self.assertEqual(self.last("avoid-fork"), "worse")
+
+    def test_switching_format_is_not_a_change_of_skill(self):
+        self.play(200, avoid_fork=0.4); self.play(200, 200, cat="rapid", avoid_fork=0.1); self.go(1)
+        self.play(100, 400, cat="rapid", avoid_fork=0.1); self.go(2)
+        self.assertEqual(self.last("avoid-fork"), "unclear")
 
 
 class Package(unittest.TestCase):

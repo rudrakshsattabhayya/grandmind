@@ -10,6 +10,8 @@ Usage: python build_app.py --out work/ [--name "Arun"] [--regen] [--template ../
 import argparse, datetime, json, os, re
 from lib import load, fmtdate
 from motifs import LABEL as MOTIF_LABEL, SINGULAR
+from skills import SKILLS, rate
+from cycle import GOAL
 
 HERE = os.path.dirname(os.path.abspath(__file__))
 
@@ -63,13 +65,13 @@ def default_note(S):
         if r["punish"] - b["punish"] >= 3: good.append(f"you punished more of their mistakes ({r['punish']:.0f}%, up from {b['punish']:.0f}%)")
         elif r["punish"] - b["punish"] <= -1.5: bad.append(f"you punished fewer of their mistakes ({r['punish']:.0f}%, down from {b['punish']:.0f}%)")
     if good: parts.append("On the plus side, " + " and ".join(good) + ".")
-    if bad: parts.append(("But " if good else "") + " and ".join(bad) + ".")
+    if bad: b_ = " and ".join(bad); parts.append(("But " + b_ if good else b_[0].upper() + b_[1:]) + ".")
     focus = "the Punish the blunder set" if any("punished" in x for x in bad) else "the Blunder check set"
     parts.append(f"This week's focus: Today's 10 every day, plus {focus}.")
     return dict(title=head, text=" ".join(parts))
 
 def narrative(S, P, B, M, name):
-    cat = S["category"]; G_n = S["n_cat"]; W = S["rec"]["all"]["W"]; ends = S["ends"]; base = S["base"]
+    cat = S["category"]; pool = S.get("pool_label", cat); G_n = S["n_cat"]; W = S["rec"]["all"]["W"]; ends = S["ends"]; base = S["base"]
     ph = S["phases"]; hung = S["btypes"].get("hung", 0); gifts_n, gift_miss, gifts_pg = S["gifts"]
     conv_n, conv = S["conv"]; cb_n, cb_w, cb_d = S["comeback"]; tr = S["trend"]
     clock = S["clock"]; ops = S["openings"]; tilt = S["tilt"]; H = S["hours"]
@@ -129,14 +131,16 @@ def narrative(S, P, B, M, name):
                    b=f"Your opponents blundered {gifts_n:,} times in these games, about {gifts_pg:.1f} times a game. You let {gift_miss:.0f}% of them go. When they play a surprising move, look at captures and checks first.",
                    head="Missed chances are what's holding you back.")))
     hi, lo_ = clock.get("over 2/3", [0, 0])[1], clock.get("under 10%", [0, 0])
-    trouble = (lo_[0] >= 200 and lo_[1] >= 1.4 * max(hi, 1)) or S["loss_on_time_pct"] >= 12
+    early = S.get("loss_time_left_share", 0) >= 0.5 and lo_[0] < 0.03 * S["n_moves"]     # rarely short of time: unused time is the bigger story
+    trouble = not early and (lo_[0] >= 200 and lo_[1] >= 1.4 * max(hi, 1)) or S["loss_on_time_pct"] >= 12
+    jump = lo_[0] >= 200 and lo_[1] >= 1.4 * max(hi, 1)
     if trouble:
-        wk.append((35 + S["loss_on_time_pct"], dict(id="trouble", k=f"{S['loss_on_time_pct']:.0f}%", kl="of your losses are on time" if S["loss_on_time_pct"] >= 12 else "more blunders when you're short of time",
+        wk.append((35 + S["loss_on_time_pct"], dict(id="trouble", k=f"{S['loss_on_time_pct']:.0f}%" if S["loss_on_time_pct"] >= 12 else f"{lo_[1] / max(hi, 0.1):.1f}x", kl="of your losses are on time" if S["loss_on_time_pct"] >= 12 else "more blunders when you're short of time",
                    t="The clock catches you", b=f"With under 10% of your time left you blunder {lo_[1]:.1f} times per 100 moves, against {hi:.1f} early on. Play your opening moves faster and save time for the middlegame.",
                    head="The clock is what's holding you back.")))
-    elif S.get("loss_time_left_med") and S["loss_time_left_med"] >= 0.4 * base:
+    elif S.get("loss_time_left_med") and S.get("loss_time_left_share", S["loss_time_left_med"] / base) >= 0.4:
         wk.append((30 + S["loss_much_time_left"] / 4, dict(id="unused", k=mmss(S["loss_time_left_med"]), kl="typical time still on your clock when you lose", t="Time you never used",
-                   b=f"{S['loss_much_time_left']:.0f}% of your losses end with half your time unused, and you blunder just as often with plenty of time as in time trouble. Spend 10 to 15 extra seconds on sharp middlegame moves.",
+                   b=f"{S['loss_much_time_left']:.0f}% of your losses end with at least half your time unused" + ("" if jump else ", and you blunder just as often with plenty of time as in time trouble") + ". Spend 10 to 15 extra seconds on sharp middlegame moves.",
                    head="Unused time on your clock is your biggest untapped resource.")))
     worst = {}
     for col in ("black", "white"):
@@ -180,7 +184,7 @@ def narrative(S, P, B, M, name):
     # ----- headline / dek / kpis -----
     if S.get("rating"):
         now, (pk, pkd, pki), (lo, lod, loi) = S["now"], S["peak"], S["low"]
-        prog = f"You've climbed from {lo} to {pk}." if pk - lo >= 100 and loi < pki else f"You're rated {now} in {cat}."
+        prog = f"You've climbed from {lo} to {pk}{' in ' + pool if len(S.get('pools', [])) > 1 else ''}." if pk - lo >= 100 and loi < pki else f"You're rated {now} in {pool}."
     else:
         prog = f"{G_n:,} {cat} games, checked move by move."
     head = next((w["head"] for w in weak if w.get("head")), "Blunders are what's holding you back.")
@@ -191,14 +195,14 @@ def narrative(S, P, B, M, name):
            + (f", and {hung:.0f}% of your blunders hand over material for free." if hung >= 30 else "."))
     kpi = []
     if S.get("rating"):
-        kpi.append(dict(v=str(now), l=f"{cat} rating today" + (f", {now - lo} above your low of {lo} ({fmtdate(lod)[-8:]})" if now - lo >= 30 else ""), up=now > lo + 30))
-        kpi.append(dict(v=str(pk), l=f"your peak so far, on {fmtdate(pkd)}"))
+        kpi.append(dict(v=str(now), l=f"{pool} rating today" + (f", {now - lo} above your low of {lo} ({fmtdate(lod)[-8:]})" if now - lo >= 30 else ""), up=now > lo + 30))
+        kpi.append(dict(v=str(pk), l=f"your {pool} peak so far, on {fmtdate(pkd)}"))
     kpi.append(dict(v=f"{W:,}", l=f"{cat} games won"))
     (e0, e1, ebl, _), (l0, l1, lbl, _) = tr["early"], tr["late"]
     kpi.append(dict(v=f"{lbl:.1f}", l=f"blunders per game in your latest games" + (f", down from {ebl:.1f} earlier" if lbl < ebl - 0.1 else f" (earlier: {ebl:.1f})"), up=lbl < ebl - 0.1))
 
     # ----- plan -----
-    fast = cat in ("bullet", "blitz")
+    fast = (S.get("cats") or [cat])[0] in ("bullet", "blitz")
     slow = ("Play three rapid games (15+10 is ideal). Slower games are where new habits stick. Before each move, say 'checks, captures, threats'."
             if fast else "Play three rated games. From move 10 on, take at least 10 seconds per move and say 'checks, captures, threats' before you move.")
     if "openings" in ids:
@@ -213,7 +217,7 @@ def narrative(S, P, B, M, name):
     tue_extra = f" The tactics you miss most: {MOTIF_LABEL[ms_[0]].lower()}" + (f" and {MOTIF_LABEL[ms_[1]].lower()}." if len(ms_) > 1 else ".") if ms_ else ""
     week = [dict(day="Monday", t="Blunder check", m="20 minutes", b="Solve the Blunder check set. Before each move, ask what their last move attacks and whether every one of your pieces is defended." + mon_extra, theme="safety"),
             dict(day="Tuesday", t="Punish the blunder", m="20 minutes", b=f"Your opponents hand you about {gifts_pg:.1f} blunders a game. Solve the Punish set: captures and checks first, every time." + tue_extra, theme="punish"),
-            dict(day="Wednesday", t="Three slow games", m="45 minutes", b=slow, link="https://lichess.org" if "lichess" in S["sites"] and "chess.com" not in S["sites"] else "https://www.chess.com/play/online", linkText="Play a game"),
+            dict(day="Wednesday", t="Three slow games", m="45 minutes", b=slow, link="https://lichess.org" if (S["pools"][0]["site"] if S.get("pools") else S["sites"][0]) == "lichess" else "https://www.chess.com/play/online", linkText="Play a game"),
             dict(day="Thursday", t="Checkmate patterns", m="15 minutes", b="Solve the Finish them set: mates you missed in your own games. Then do 10 minutes of mate-in-2 puzzles.", theme="mate"),
             dict(day="Friday", t="Opening repair", m="20 minutes", b=fri, theme="opening"),
             dict(day="Saturday", t="Endgame technique", m="20 minutes", b=sat, theme="endgame"),
@@ -236,12 +240,12 @@ def narrative(S, P, B, M, name):
     sites = " and ".join(S["sites"]).replace("other", "your PGN")
     return dict(
         title=title, headline=f"{prog} {head}", dek=dek, kpi=kpi,
-        chartCap=f"{cat.title()} rating, game by game",
+        chartCap="Rating, game by game",
         styleTitle=f"What your {G_n:,} {cat} games say about you",
         styleLede="Here's what stands out once every move is checked. Winning chances are the engine's estimate of how likely you are to win a position, from 0 to 100%.",
         strengths=[{k: v for k, v in s.items() if k in ("k", "kl", "t", "b")} for s in st],
         weak=[{k: v for k, v in w.items() if k in ("k", "kl", "t", "b")} for w in weak],
-        clockNote=("Your blunder rate jumps when you're short of time, so manage the clock earlier in the game." if trouble
+        clockNote=("Your blunder rate jumps when you're short of time, so manage the clock earlier in the game." if trouble or jump
                    else "About the same at every clock reading. Your blunders come from threats you didn't see, not from time trouble."),
         plan=dict(lede="Start every day with Today's 10 in Practice (about 10 minutes): puzzles you got wrong come back until they stick. Then one focus session a day, each aimed at something the engine found in your games.",
                   week=week, rules=rules),
@@ -249,7 +253,8 @@ def narrative(S, P, B, M, name):
                 dict(id="punish", name="Punish the blunder", desc="Your opponent had just blundered. Find the move that makes them pay."),
                 dict(id="mate", name="Finish them", desc="You had a forced checkmate here and missed it in the game."),
                 dict(id="opening", name="Opening alarm", desc="Mistakes from the first 10 moves of your games."),
-                dict(id="endgame", name="Endgame technique", desc="You were winning this endgame. Find the move that keeps the win.")],
+                dict(id="endgame", name="Endgame technique", desc="You were winning this endgame. Find the move that keeps the win."),
+                dict(id="extra", name="More for your focus", desc="Extra positions for the skills you are working on.")],
         note=default_note(S),
         lessLede="The moments that teach the most: one example for each tactic you most often walk into or miss, from your recent games. Red is the move you played, green the better one.",
         progLede="The habits your training targets, month by month (months with at least 15 analysed games; the blue bar is the latest). Refresh the coach every week or two to see whether they move.",
@@ -264,17 +269,35 @@ def narrative(S, P, B, M, name):
 
 CREDIT = "Made with GrandMind, a free chess coach for Claude: github.com/arunprabusiva/grandmind"
 
+def cycle_part(C, P, L):
+    """The coaching cycle, ready to display."""
+    val = lambda s, r: None if r is None else (f"{r * SKILLS[s]['per']:.0f}%" if SKILLS[s]["unit"].startswith("%") else f"{r * SKILLS[s]['per']:.1f}" if r * SKILLS[s]["per"] < 10 else f"{r * SKILLS[s]['per']:.0f}")
+    unit = lambda s: SKILLS[s]["unit"].lstrip("% ")
+    def result(c):
+        r = c["result"]
+        return dict(n=c["n"], opened=c["opened"], closed=c.get("closed"), games=r["games"], slipped=[SKILLS[s]["name"] for s in r["slipped"]],
+                    focus=[dict(name=SKILLS[s]["name"], verdict=x["verdict"], before=val(s, x["before"]), after=val(s, x["after"]), unit=unit(s), chances=x["chances"]) for s, x in r["focus"].items()])
+    cur = C["cycles"][-1]; focus = []
+    for s in cur["focus"]:
+        b = rate(cur["baseline"][s]); k = SKILLS[s]
+        focus.append(dict(id=s, name=k["name"], now=val(s, b), unit=unit(s), goal=val(s, b * GOAL), habit=k["habit"], state=C["skills"].get(s, {}).get("state", "learning"),
+                          sofar=val(s, cur["so_far"].get(s)) if cur["new_games"] else None,
+                          puzzles=sum(s in p.get("sk", []) for p in P), lesson=next((l["id"] for l in L if l.get("skill") == s and l.get("cycle") == cur["n"]), None)))
+    return dict(n=cur["n"], opened=cur["opened"], base=cur["base_games"], new=cur["new_games"], need=cur["min_new"], focus=focus,
+                past=[result(c) for c in reversed(C["cycles"]) if c.get("result")],
+                skills=[dict(name=SKILLS[s]["name"], state=x["state"]) for s, x in C["skills"].items() if x["state"] != "learning"])
+
+def pool_part(p):
+    (pk, _, pki), (lo, _, loi) = p["peak"], p["low"]
+    return dict(label=p["label"], n=p["n"], rating=p["rating"], since=fmtdate(p["rating"][0][0].replace("-", "."))[-8:],
+                marks=[dict(i=loi, elo=lo, label=f"Low {lo}", c="#e07b6e", dy=1), dict(i=pki, elo=pk, label=f"Peak {pk}", c="#9fc0ff", dy=-1),
+                       dict(i=len(p["rating"]) - 1, elo=p["now"], label=f"Now {p['now']}", c="#f4ece2", dy=1)])
+
 def data_part(S, P, B, M):
     cat = S["category"]
     D = dict(who=dict(user=S["user"], games=S["n_all"], site=" / ".join(x for x in S["sites"] if x != "other") or "PGN",
-                      first=fmtdate(S["first"])[-8:], last=fmtdate(S["last"])), record=S["rec"])
-    if S.get("rating"):
-        (pk, _, pki), (lo, _, loi) = S["peak"], S["low"]
-        D["rating"] = S["rating"]; D["ratingFrom"] = fmtdate(S["rating"][0][0].replace("-", "."))[-8:]
-        D["rmarks"] = [dict(i=loi, elo=lo, label=f"Low {lo}", c="#e07b6e", dy=1), dict(i=pki, elo=pk, label=f"Peak {pk}", c="#9fc0ff", dy=-1),
-                       dict(i=len(S["rating"]) - 1, elo=S["now"], label=f"Now {S['now']}", c="#f4ece2", dy=1)]
-    else:
-        D["rating"] = []; D["rmarks"] = []
+                      first=fmtdate(S["first"])[-8:], last=fmtdate(S["last"])), record=S["rec"], recLabel=f"All {cat} games",
+             pools=[pool_part(p) for p in S.get("pools", []) if len(p["rating"]) >= 2])
     ph = S["phases"]
     D["phases"] = [dict(l="Opening (moves 1–10)", bl=round(ph["open"]["bl"], 1)), dict(l="Middlegame", bl=round(ph["mid"]["bl"], 1)), dict(l="Endgame", bl=round(ph["end"]["bl"], 1))]
     lab = {"over 2/3": "Over 2/3 of your time left", "1/3 to 2/3": "1/3 to 2/3 left", "10% to 1/3": "10% to 1/3 left", "under 10%": "Under 10% left"}
@@ -283,7 +306,7 @@ def data_part(S, P, B, M):
         a = S["openings"][col]; top = a[:7]; extra = [o for o in a[7:] if o[2] < 35 or o[2] > 65][:3]
         return [dict(name=n, n=c, score=round(s)) for n, c, s in top + extra]
     D["openings"] = dict(white=opl("white"), black=opl("black"))
-    order = {"safety": 0, "punish": 1, "mate": 2, "opening": 3, "endgame": 4}
+    order = {"safety": 0, "punish": 1, "mate": 2, "opening": 3, "endgame": 4, "extra": 5}
     D["puzzles"] = sorted(P, key=lambda p: order.get(p["th"], 9)); D["best"] = B; D["moments"] = M
     bs = S.get("blindspots")
     if bs:
@@ -308,7 +331,10 @@ if __name__ == "__main__":
     if os.path.exists(npath) and not a.regen:
         N = load(npath)
     else:
+        old = load(npath) if os.path.exists(npath) else {}
         N = narrative(S, P, B, M, a.name)
+        N["lessons"] = old.get("lessons", {})       # lesson text belongs to one position, so it stays true
+        if not a.name and old.get("title"): N["title"] = old["title"]
         with open(npath, "w") as f: json.dump(N, f, ensure_ascii=False, indent=1)
     N.pop("ratingFrom", None)   # derived from data, never from the editable text
     D = data_part(S, P, B, M); D.update(N)
@@ -329,7 +355,12 @@ if __name__ == "__main__":
     ML = D.get("motifLabels", {})
     for l in L:
         l["label"] = ML.get(l["motif"], l["label"])
+    L.sort(key=lambda l: (-(l.get("cycle") or 1), l.get("skill") is None))      # this cycle's focus first
     D["lessons"] = L
+    if not any(p["th"] == "extra" for p in P): D["themes"] = [t for t in D["themes"] if t["id"] != "extra"]
+    cpath = os.path.join(a.out, "cycles.json")
+    C = load(cpath) if os.path.exists(cpath) else None
+    D["cycle"] = cycle_part(C, P, L) if C and C["cycles"] else None
     n_all = len(D["puzzles"])
     if D.get("pracLede", "").split(" ")[0].isdigit():
         D["pracLede"] = f"{n_all} " + D["pracLede"].split(" ", 1)[1]

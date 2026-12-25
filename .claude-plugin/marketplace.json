@@ -12,7 +12,7 @@
       "name": "grandmind",
       "source": "./plugins/grandmind",
       "description": "Train your mind like a grandmaster. A free chess coach built from your own chess.com or Lichess games: Stockfish analysis, tactical blind spots, lessons, a daily trainer, progress tracking and your best games.",
-      "version": "1.0.0",
+      "version": "1.1.0",
       "author": {
         "name": "Arunprabu Sivapprakasam"
       },
