@@ -36,6 +36,7 @@ A real coach built from my own games. Nothing to install, and it works on a phon
 - **Today's 10:** a daily session built from positions *in your own games*. Puzzles you miss come back tomorrow, and ones you solve come back after 2, 4, 8, 16 and 32 days (spaced repetition). There's a streak to keep it a habit.
 - **Every legal move is pre-scored by the engine.** A wrong answer is never just "wrong": you see what it would actually lead to.
 - **Train one tactic:** filter the puzzles to forks, pins, mates, loose pieces and so on.
+- **Practise on Lichess.** The [Chrome extension](extension/README.md) opens your lessons and puzzles on the Lichess analysis board, with arrows, comments and a voice. It never runs during games.
 - **Lessons explained in plain words.** For the tactics you most often walk into or miss, Claude explains one real example from your games, such as *"your queen on d8 was the only guard of c7, and Qh4 took it away"*. Every explanation is grounded in the engine's actual lines, never invented.
 
 ![Lessons](docs/lessons.jpg)
@@ -296,6 +297,7 @@ lessons.py       the most instructive moments per blind spot, with engine facts 
 review.py        best games by play in balanced positions; only-moves, sacrifices, punishments
 drill.py         custom puzzle sets by opening, colour, phase, tactic, dates
 checkin.py       last 30 days vs the 90 before, for the coach's note
+practice.py      lessons and puzzles with a reply to every move, for the Lichess extension
 history.py       the coach's memory as tagged files, so a new session can continue
 build_app.py     coaching text (editable narrative.json) + the app  ->  coach.html
 ```
@@ -320,6 +322,7 @@ Every metric and threshold is documented in [`method.md`](plugins/grandmind/skil
 ```bash
 pip install chess
 python -m unittest -v tests/test_offline.py    # no network, no Stockfish: recorded engine results
+node --test tests/extension.test.js            # the Lichess extension's logic
 python -m unittest -v tests/test_engine.py     # full run on the sample games, needs Stockfish
 ```
 Both run on every push.

@@ -17,5 +17,6 @@ Written by `coach.py save`; `coach.py restore --from` this folder continues from
 | [data/puzzles.json](data/puzzles.json) | All practice puzzles | `data` `puzzles` `chess.com` `lichess` `rapid` `blitz` |
 | [data/lessons.json](data/lessons.json) | Lessons with engine facts | `data` `lessons` `chess.com` `lichess` `rapid` `blitz` |
 | [data/narrative.json](data/narrative.json) | Texts written by the coach | `data` `narrative` `chess.com` `lichess` `rapid` `blitz` |
+| [data/practice.json](data/practice.json) | Lessons and puzzles for the Lichess extension | `data` `practice` `chess.com` `lichess` `rapid` `blitz` |
 | [data/games.pgn.gz](data/games.pgn.gz) | All games | `data` `games` `chess.com` `lichess` `rapid` `blitz` |
 | [data/evals.jsonl.gz](data/evals.jsonl.gz) | Engine evaluation of every move | `data` `evals` `chess.com` `lichess` `rapid` `blitz` |

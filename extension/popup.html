@@ -1,0 +1,33 @@
+<!DOCTYPE html>
+<html lang="en"><head><meta charset="utf-8"><title>GrandMind</title>
+<style>
+:root{color-scheme:light dark;--bg:light-dark(#fff,#1f1b18);--ink:light-dark(#1e1a17,#ece6df);--mute:light-dark(#6b625a,#a89d92);--line:light-dark(#e2dbd2,#3d352f);--acc:light-dark(#2459e0,#6f9bff);--bad:light-dark(#c8372d,#ff7a6b);--good:light-dark(#2d7d4f,#6fd39a)}
+*{box-sizing:border-box}body{margin:0;width:340px;padding:16px;background:var(--bg);color:var(--ink);font:15px/1.45 system-ui,sans-serif}
+h1{font-size:18px;margin:0 0 2px}h2{font-size:14px;margin:16px 0 6px}p{margin:0}.mute{color:var(--mute);font-size:13px}
+button{font:inherit;color:inherit;cursor:pointer;border:1px solid var(--line);background:none;border-radius:8px;padding:8px 12px;font-weight:600}
+button.pri{background:#2459e0;border-color:#2459e0;color:#fff;width:100%;margin-top:12px;padding:11px}
+button.row{display:flex;width:100%;gap:8px;text-align:start;font-weight:500;margin-bottom:6px;align-items:baseline}
+button.row b{flex:1;font-weight:600}button.row span{font-size:13px;color:var(--mute)}button.row span.ok{color:var(--good)}
+input[type=text]{font:inherit;width:100%;padding:9px;border:1px solid var(--line);border-radius:8px;background:none;color:inherit;margin:8px 0}
+label.sw{display:flex;gap:8px;align-items:center;margin-top:14px}.foot{display:flex;gap:8px;margin-top:12px;flex-wrap:wrap}.foot button{font-size:13px;padding:6px 10px}
+#msg{margin-top:10px;font-size:13px}#msg.bad{color:var(--bad)}[hidden]{display:none!important}
+:focus-visible{outline:3px solid var(--acc);outline-offset:1px}
+</style></head><body>
+<h1 id="title">GrandMind</h1>
+<div id="setup" hidden>
+  <p>Where did your coach save your lessons? Enter the GitHub repository.</p>
+  <input type="text" id="src" placeholder="owner/repo" spellcheck="false" aria-label="GitHub repository">
+  <button class="pri" id="load">Load my lessons</button>
+  <p class="mute" style="margin-top:12px">Or choose a practice.json file: <input type="file" id="file" accept=".json" aria-label="practice.json file"></p>
+</div>
+<div id="main" hidden>
+  <p class="mute" id="sub"></p>
+  <button class="pri" id="today"></button>
+  <h2>Lessons</h2><div id="lessons"></div>
+  <h2 id="fh">Focus puzzles</h2><div id="focus"></div>
+  <label class="sw"><input type="checkbox" id="voice"> Read comments aloud</label>
+  <div class="foot"><button id="refresh">Check for new lessons</button><button id="change">Change source</button></div>
+</div>
+<p id="msg" role="status"></p>
+<script src="core.js"></script><script src="popup.js"></script>
+</body></html>

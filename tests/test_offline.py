@@ -294,6 +294,19 @@ class Package(unittest.TestCase):
             self.assertEqual(sorted(got), sorted(want), name)
             self.assertEqual([n for n in want if got[n] != want[n]], [], name)
 
+    def test_extension_zip_matches_its_folder(self):
+        src = os.path.join(ROOT, "extension"); want = {}
+        for d, _, files in os.walk(src):
+            for f in files:
+                with open(os.path.join(d, f), "rb") as h: want["grandmind-lichess/" + os.path.relpath(os.path.join(d, f), src).replace(os.sep, "/")] = h.read()
+        with zipfile.ZipFile(os.path.join(ROOT, "grandmind-lichess-extension.zip")) as z: got = {n: z.read(n) for n in z.namelist()}
+        self.assertEqual(sorted(got), sorted(want)); self.assertEqual([n for n in want if got[n] != want[n]], [])
+
+    def test_extension_stays_off_game_pages(self):
+        with open(os.path.join(ROOT, "extension", "manifest.json"), encoding="utf-8") as f: m = json.load(f)
+        self.assertEqual([c["matches"] for c in m["content_scripts"]], [["https://lichess.org/analysis*"]])
+        self.assertEqual((m["permissions"], m["host_permissions"]), (["storage"], ["https://raw.githubusercontent.com/*"]))
+
     def test_manifests_agree(self):
         with open(os.path.join(ROOT, ".claude-plugin", "marketplace.json"), encoding="utf-8") as f:
             entry = json.load(f)["plugins"][0]

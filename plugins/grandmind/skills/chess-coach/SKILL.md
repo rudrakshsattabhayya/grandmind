@@ -75,6 +75,12 @@ Then rerun `python build_app.py --out work` without `--regen`; an existing narra
 
 Your reply should name their standout strength and their costliest blind spot, with numbers from the data. Describe the app in a sentence, and mention Today's 10. Then offer the two coaching follow-ups below.
 
+## Practising on Lichess
+The `extension/` folder of the GrandMind repository is a Chrome extension that teaches the same lessons on the Lichess analysis board: it judges each move, shows the reply that punishes a mistake, and reads the comments aloud. The app's "Open on Lichess" links lead there; without the extension they still open the position.
+- It reads `practice.json`, which `coach.py` builds. `coach.py save --to history` in a public GitHub repository puts it at `history/data/practice.json`, where the extension looks once the person has typed in `owner/repo`. Without such a repository, give them `work/practice.json` to load as a file.
+- After editing lesson texts, run `coach.py save` (or `practice.py`) again so the extension gets them.
+- It works only on analysis pages opened from a lesson, never during games: help in a game is cheating.
+
 ## The next cycle
 
 Games are only fetched when the person asks. When they say something like "refresh my chess coach":
