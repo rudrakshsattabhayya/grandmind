@@ -8,26 +8,24 @@ button{font:inherit;color:inherit;cursor:pointer;border:1px solid var(--line);ba
 button.pri{background:#2459e0;border-color:#2459e0;color:#fff;width:100%;margin-top:12px;padding:11px}
 button.row{display:flex;width:100%;gap:8px;text-align:start;font-weight:500;margin-bottom:6px;align-items:baseline}
 button.row b{flex:1;font-weight:600}button.row span{font-size:13px;color:var(--mute)}button.row span.ok{color:var(--good)}
-input[type=text]{font:inherit;width:100%;padding:9px;border:1px solid var(--line);border-radius:8px;background:none;color:inherit;margin:8px 0}
 label.sw{display:flex;gap:8px;align-items:center;margin-top:14px}.foot{display:flex;gap:8px;margin-top:12px;flex-wrap:wrap}.foot button{font-size:13px;padding:6px 10px}
-#msg{margin-top:10px;font-size:13px}#msg.bad{color:var(--bad)}[hidden]{display:none!important}
+ol{margin:10px 0;padding-inline-start:20px}button.pri+button.row{margin-top:8px}[hidden]{display:none!important}
 :focus-visible{outline:3px solid var(--acc);outline-offset:1px}
 </style></head><body>
 <h1 id="title">GrandMind</h1>
 <div id="setup" hidden>
-  <p>Where did your coach save your lessons? Enter the GitHub repository.</p>
-  <input type="text" id="src" placeholder="owner/repo" spellcheck="false" aria-label="GitHub repository">
-  <button class="pri" id="load">Load my lessons</button>
-  <p class="mute" style="margin-top:12px">Or choose a practice.json file: <input type="file" id="file" accept=".json" aria-label="practice.json file"></p>
+  <p>Your lessons come from your coach page.</p>
+  <ol><li>Open your coach page in this browser.</li><li>Press <b>Connect</b> in the corner.</li></ol>
+  <p class="mute">After that, the page and Lichess stay in step by themselves.</p>
 </div>
 <div id="main" hidden>
   <p class="mute" id="sub"></p>
   <button class="pri" id="today"></button>
+  <button class="row" id="fresh" hidden></button>
   <h2>Lessons</h2><div id="lessons"></div>
   <h2 id="fh">Focus puzzles</h2><div id="focus"></div>
   <label class="sw"><input type="checkbox" id="voice"> Read comments aloud</label>
-  <div class="foot"><button id="refresh">Check for new lessons</button><button id="change">Change source</button></div>
+  <div class="foot"><button id="page">Open my coach page</button></div>
 </div>
-<p id="msg" role="status"></p>
 <script src="core.js"></script><script src="popup.js"></script>
 </body></html>

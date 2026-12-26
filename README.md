@@ -36,7 +36,7 @@ A real coach built from my own games. Nothing to install, and it works on a phon
 - **Today's 10:** a daily session built from positions *in your own games*. Puzzles you miss come back tomorrow, and ones you solve come back after 2, 4, 8, 16 and 32 days (spaced repetition). There's a streak to keep it a habit.
 - **Every legal move is pre-scored by the engine.** A wrong answer is never just "wrong": you see what it would actually lead to.
 - **Train one tactic:** filter the puzzles to forks, pins, mates, loose pieces and so on.
-- **Practise on Lichess.** The [Chrome extension](extension/README.md) opens your lessons and puzzles on the Lichess analysis board, with arrows, comments and a voice. It never runs during games.
+- **Practise on Lichess.** With the [Chrome extension](extension/README.md), your coach page teaches on the Lichess board: live verdicts from Stockfish, arrows, comments and a voice. It also analyses your new games at the press of a button. It never runs during games.
 - **Lessons explained in plain words.** For the tactics you most often walk into or miss, Claude explains one real example from your games, such as *"your queen on d8 was the only guard of c7, and Qh4 took it away"*. Every explanation is grounded in the engine's actual lines, never invented.
 
 ![Lessons](docs/lessons.jpg)

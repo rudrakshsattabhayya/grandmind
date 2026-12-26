@@ -32,9 +32,34 @@ test('spaced repetition', () => {
   T.srs.p5 = {b: 2, d: '2027-01-01', t: ''}; const d = GM.daily({items: P, focus: [{id: 'avoid-fork'}]}, T, '2027-01-02');
   assert.equal(d.length, 10); assert.equal(d[0], 'p5'); assert.ok(d.indexOf('p12') === 1); assert.equal(new Set(d).size, 10);
 });
-test('links and sources', () => {
+test('links and lesson files', () => {
   assert.equal(GM.url(item), 'https://lichess.org/analysis/standard/r3kb1r/ppp3pp/2n1Nn2/3pp3/8/2P1P3/PP3PPP/RN1K1B1R_b_kq_-_2_10?color=black&gm=a%20b');
-  for (const s of ['anna/chess', 'https://github.com/anna/chess', ' https://github.com/anna/chess.git ']) assert.equal(GM.sourceUrl(s), 'https://raw.githubusercontent.com/anna/chess/HEAD/history/data/practice.json');
-  for (const s of ['', 'anna', 'https://evil.example/x.json', 'javascript:alert(1)']) assert.equal(GM.sourceUrl(s), null);
   assert.equal(GM.valid({version: 1, items: [item]}), true); assert.equal(GM.valid({version: 1, items: [{}]}), false);
+});
+test('progress from the page and from Lichess becomes one', () => {
+  const a = {srs: {x: {b: 1, t: '2026-01-02', d: '2026-01-04'}, y: {b: 0, t: '2026-01-01', d: '2026-01-02'}}, log: {'2026-01-02': 2}, solved: {x: 'first'}, daily: {d: '2026-01-02', ids: ['x']}};
+  const b = {srs: {y: {b: 3, t: '2026-01-03', d: '2026-01-11'}}, log: {'2026-01-02': 1, '2026-01-03': 1}, solved: {x: 'later', y: 'later'}, read: {l: '2026-01-03'}, daily: {d: '2026-01-03', ids: ['y']}};
+  const m = GM.merge(a, b); assert.deepEqual(GM.merge(m, b), m);
+  assert.deepEqual([m.srs.x.b, m.srs.y.b, m.solved, m.log, m.daily.ids, m.read.l], [1, 3, {x: 'first', y: 'later'}, {'2026-01-02': 2, '2026-01-03': 1}, ['y'], '2026-01-03']);
+});
+
+const G = require('../extension/games.js');
+const pgn = (o, moves, r = '0-1') => `[Event "x"]\n${Object.entries({Site: 'https://lichess.org/abc', White: 'Anna', Black: 'bob', Result: r, UTCDate: '2026.03.02', UTCTime: '10:00:00', TimeControl: '180+2', ...o}).map(([k, v]) => `[${k} "${v}"]`).join('\n')}\n\n${moves} ${r}`;
+test('new games are picked by account, format and date', () => {
+  const all = [pgn({}, '1. e4 e5'), pgn({Site: 'https://lichess.org/2', TimeControl: '600'}, '1. e4'), pgn({Site: 'https://lichess.org/3', UTCDate: '2026.03.01'}, '1. e4'), pgn({Site: 'https://lichess.org/4', White: 'carl'}, '1. e4'), pgn({Site: 'https://lichess.org/5'}, '1. e4', '*'), pgn({Site: 'https://lichess.org/6', Variant: 'Atomic'}, '1. e4'), pgn({Site: 'https://lichess.org/7', UTCTime: '11:00:00'}, '1. e4')];
+  const o = {site: 'lichess', user: 'anna', formats: ['blitz'], after: '2026.03.01 23:00:00'};
+  assert.deepEqual(G.pick(G.split(all.join('\n\n')), o).map(g => g.link.slice(-1)), ['7', 'c']); assert.equal(G.pick(all, {...o, seen: ['https://lichess.org/7']}).length, 1);
+  assert.deepEqual([G.format('300+5', 'lichess'), G.format('300+5', 'chess.com'), G.format('1/86400', 'chess.com')], ['rapid', 'blitz', 'daily']);
+});
+test('a mistake becomes a lesson', async () => {
+  // 1.f3 e5 2.g4?? Qh4#: a stand-in engine that knows only this
+  const g = G.pick([pgn({}, '1. f3 { [%clk 0:03:00] } e5 2. g4 Qh4#')], {site: 'lichess', user: 'Anna', formats: ['blitz']})[0];
+  const engine = async fen => fen.includes('/6P1/5P2/PPPPP2P/') ? {cp: 9999, pv: ['d8h4']} : fen.split(' ')[1] === 'w' ? {cp: -60, pv: ['e2e4', 'b8c6']} : {cp: 60, pv: ['b8c6']};
+  const r = await G.analyse(g, engine); assert.equal(r.game.result, 'loss'); assert.equal(r.game.blunders, 1); assert.equal(r.items.length, 1); const it = r.items[0];
+  assert.equal(it.title, 'g4 allowed checkmate'); assert.match(it.text, /^You played 2\.g4\. After g4, Qh4# is checkmate\. e4 was the move/); assert.deepEqual([it.played, it.sol, it.last], ['g2g4', 'e2e4', 'e7e5']);
+  assert.ok(GM.valid({version: 1, items: [it]})); assert.match(it.pgn, /2\. e4 \{\[%cal Ge2e4\][^}]*\} \(2\. g4 \{\[%cal Rg2g4\]/);
+  assert.equal(await G.analyse(g, engine, {stopped: () => true}), null);
+});
+test('exploring: which move led here', () => {
+  assert.equal(G.stepFrom('4k3/8/8/8/8/8/4P3/4K3 w - - 0 1', '4k3/8/8/8/4P3/8/8/4K3 b - - 0 1'), 'e4'); assert.equal(G.stepFrom('4k3/8/8/8/8/8/4P3/4K3 w - - 0 1', '4k3/8/8/4P3/8/8/8/4K3 b - - 0 1'), null);
 });

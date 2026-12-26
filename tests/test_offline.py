@@ -133,7 +133,7 @@ class SampleGames(unittest.TestCase):
         self.assertEqual((len(state["cycles"]), len(focus)), (1, 3))
         self.run_script("build_app.py", "--name", "Sample")
         with open(os.path.join(self.out, "coach.html"), encoding="utf-8") as f: html = f.read()
-        self.assertIn('"cycle":{"n":1', html); self.assertIn(skills.SKILLS[focus[0]]["name"], html)
+        self.assertIn('"cycle":{"n":1', html); self.assertIn('name="grandmind-coach"', html); self.assertIn(skills.SKILLS[focus[0]]["name"], html)
         lib.dump(dict(accounts=["SamplePlayer"], formats=["rapid"]), os.path.join(self.out, "config.json"))
         d = tempfile.mkdtemp(); self.addCleanup(shutil.rmtree, d); kept, back = os.path.join(d, "kept"), os.path.join(d, "back")
         history.save(self.out, kept)
@@ -304,8 +304,8 @@ class Package(unittest.TestCase):
 
     def test_extension_stays_off_game_pages(self):
         with open(os.path.join(ROOT, "extension", "manifest.json"), encoding="utf-8") as f: m = json.load(f)
-        self.assertEqual([c["matches"] for c in m["content_scripts"]], [["https://lichess.org/analysis*"]])
-        self.assertEqual((m["permissions"], m["host_permissions"]), (["storage"], ["https://raw.githubusercontent.com/*"]))
+        self.assertEqual([c["matches"] for c in m["content_scripts"]], [["https://lichess.org/analysis*"], ["https://*.github.io/*"]])
+        self.assertEqual((m["permissions"], m["host_permissions"]), (["storage", "offscreen"], ["https://api.chess.com/pub/*", "https://lichess.org/api/games/*"]))
 
     def test_manifests_agree(self):
         with open(os.path.join(ROOT, ".claude-plugin", "marketplace.json"), encoding="utf-8") as f:

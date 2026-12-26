@@ -1,6 +1,7 @@
 """The coach's memory as a folder of tagged files, so a fresh session can pick up where the last one stopped.
 
   DIR/index.json             every file with its tags: look here first
+  DIR/index.html             the coach page itself: with GitHub Pages on, this is the player's own website
   DIR/README.md              the same index for people
   DIR/cycles/cycle-01.md     what was worked on, the numbers and the verdict (tags in the front matter)
   DIR/lessons/<lesson>.md    one file per lesson, with its position and engine lines
@@ -52,6 +53,8 @@ def save(out, to):
         write(f"lessons/{slug(l['id'])}.md", front(title.replace(":", " -"), tags, game=l["g"]["link"], played=l["g"]["date"]) + f"{x.get('text', l['text'])}\n\n"
               f"- Position: `{l['fen']}`\n- Played: {l['played_san']} ({l['eval_played']}), then {l['reply_line']}\n- Better: {l['best_line']} ({l['eval_best']})\n", tags, title)
 
+    if os.path.exists(os.path.join(out, "coach.html")):
+        shutil.copyfile(os.path.join(out, "coach.html"), os.path.join(to, "index.html")); index.append(dict(file="index.html", tags=["page", *base], about="The coach page"))
     about = {"config.json": "Accounts, formats and settings", "cycles.json": "Every cycle, baseline and skill state", "stats.json": "The player's profile",
              "puzzles.json": "All practice puzzles", "lessons.json": "Lessons with engine facts", "narrative.json": "Texts written by the coach", "drills.json": "Custom drills", "practice.json": "Lessons and puzzles for the Lichess extension",
              "games.pgn": "All games", "evals.jsonl": "Engine evaluation of every move"}

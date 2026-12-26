@@ -4,6 +4,7 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>__TITLE__</title>
+<meta name="grandmind-coach" content="1">
 <meta name="claude:search" content="A personal chess coach built from one player's online game history. It shows rating progress, strengths and weak spots found by engine analysis, a weekly training plan, a puzzle trainer made from positions in the player's own games, and a replay of the best games with move-by-move praise. Looks like a chess club notebook with a wooden board, white pages and blue highlights.">
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link href="https://fonts.googleapis.com/css2?family=Archivo:wght@400;600;800&display=swap" rel="stylesheet">
@@ -46,7 +47,7 @@ nav a:hover{color:#fff;border-bottom-color:var(--walnut)}
   <div class="band"><div class="wrap brand"><b id="brand"></b><span id="sub"></span></div></div>
 </header>
 <nav><div class="row scroll">
-  <a href="#overview">Overview</a><a href="#cycle" id="navCycle">This cycle</a><a href="#style">Your game</a><a href="#lessons">Lessons</a><a href="#plan">Training plan</a><a href="#practice">Practice</a><a href="#progress">Progress</a><a href="#best">Best games</a>
+  <a href="#overview">Overview</a><a href="#cycle" id="navCycle">This cycle</a><a href="#latest" id="navLatest" hidden>New games</a><a href="#style">Your game</a><a href="#lessons">Lessons</a><a href="#plan">Training plan</a><a href="#practice">Practice</a><a href="#progress">Progress</a><a href="#best">Best games</a>
 </div></nav>
 
 <style>
@@ -127,6 +128,35 @@ details.old[open] summary::before{content:"\2212"}
     <div class="fcards" id="fcards"></div>
     <div class="cyprog" id="cyprog"></div>
     <div id="cyres"></div>
+  </div>
+</section>
+
+<style>
+.lctl{display:flex;flex-wrap:wrap;gap:12px 20px;align-items:center;margin-top:20px}
+.lctl select{font:inherit;min-height:44px;border-radius:10px;border:1px solid var(--line);background:var(--bg);color:inherit;padding:0 10px}
+.lctl label{display:inline-flex;gap:8px;align-items:center;min-height:44px}
+.lctl input{width:18px;height:18px;accent-color:var(--acc)}
+.ljob{margin-top:16px;max-width:66ch;min-height:24px}
+.ljob .bar{height:8px;border-radius:4px;background:var(--panel);overflow:hidden;margin-top:8px}.ljob .bar i{display:block;height:100%;background:var(--acc)}
+.lgames{display:grid;gap:12px;margin-top:20px}
+.lgame{background:var(--panel);border-radius:14px;padding:16px 20px;display:grid;grid-template-columns:minmax(0,17em) minmax(0,1fr);gap:8px 24px}
+.lgame .r{font-weight:800}.lgame .r.win{color:var(--good)}.lgame .r.loss{color:var(--bad)}
+.lgame small{display:block;font-size:14px;color:var(--mute)}
+.lgame ul{list-style:none;margin:0;padding:0;display:grid;gap:4px}
+.lgame li{display:flex;gap:12px;align-items:center;justify-content:space-between}
+.lgame li span small{max-width:70ch}
+.lgame a.btn{flex:none;min-height:40px;font-size:15px}
+@media(max-width:760px){.lgame{grid-template-columns:minmax(0,1fr)}}
+</style>
+<section id="latest" class="band" hidden>
+  <div class="wrap">
+    <h2>Your new games</h2>
+    <p class="lede" id="ltLede"></p>
+    <div id="ltOn" hidden>
+      <div class="lctl"><label>Analyse my last <select id="ltCount"><option>5</option><option selected>10</option><option>20</option><option>50</option></select> new games</label><span id="ltFmt" role="group" aria-label="Time formats"></span><button class="pri" id="ltGo">Analyse</button></div>
+      <div class="ljob" id="ltJob" role="status"></div>
+      <div class="lgames" id="ltGames"></div>
+    </div>
   </div>
 </section>
 
@@ -303,7 +333,7 @@ a.btn{display:inline-flex;align-items:center;min-height:44px;border-radius:10px;
           <button id="bNext" class="pri">Next puzzle</button>
         </div>
         <div class="prog" id="pprog"></div>
-        <p class="note">On a computer, "Open on Lichess" puts this position on the Lichess board. With the GrandMind extension for Chrome, your coach is there too. Progress there is counted separately.</p>
+        <p class="note">On a computer, "Open on Lichess" puts this position on the Lichess board. With the GrandMind extension for Chrome, your coach is there too.</p>
       </div>
     </div>
   </div>
@@ -534,7 +564,7 @@ function dailyList(){const t=today();const byId=Object.fromEntries(D.puzzles.map
     S.daily={d:t,ids:due.slice(0,10).concat(mix).slice(0,10).map(p=>p.id)};save()}
   return S.daily.ids.map(i=>byId[i])}
 let KEY='coach.v1';
-const save=()=>{try{localStorage.setItem(KEY,JSON.stringify(S))}catch(e){}};
+const save=()=>{try{localStorage.setItem(KEY,JSON.stringify(S))}catch(e){}tell()};
 let PB,P,cur,tries=0,sel=null,locked=false,hintOn=false;
 const list=()=>S.theme==='daily'?dailyList():D.puzzles.filter(p=>inTheme(p,S.theme)&&(!S.motif||(p.tags||[]).includes(S.motif)));
 function chips(){const t0=today();const dl=dailyList();const doneToday=dl.filter(p=>S.srs[p.id]&&S.srs[p.id].t===t0).length;
@@ -617,6 +647,34 @@ function drawGraph(){const svg=$('egraph');if(!G)return;const W=svg.clientWidth,
 function moments(){$('moments').innerHTML=D.moments.map((m,k)=>`<div class="mom"><div class="board" id="mb${k}"></div><b><span class="tag ${m.tag}" style="font-size:16px;color:var(--acc)">${TAGS[m.tag]}</span> ${esc(m.san)}</b><p>${esc(m.text)}</p><span>vs ${esc(m.opp)} · ${esc(m.date)} · <a href="${esc(m.link)}" target="_blank" rel="noopener">game</a></span></div>`).join('');
   D.moments.forEach((m,k)=>{const b=Board($('mb'+k),{flip:m.me==='b',coords:false});b.set(m.fen,{arrows:[[m.mv,'#2459e0']]})})}
 
+/* ---------- the browser extension ---------- */
+/* The page hands its lessons to the extension and gets back progress and new games. Without the extension, nothing here shows. */
+const X={on:false,practice:null,fresh:{games:[],items:[]},job:null};let told='';
+const toExt=m=>postMessage({gm:'page',...m},location.origin);
+const mine=()=>({srs:S.srs,log:S.log,solved:S.solved,read:S.read||{},daily:S.daily});
+function tell(){if(!X.on)return;const j=JSON.stringify(mine());if(j===told)return;told=j;toExt({type:'progress',state:mine()})}
+function take(st){if(!st)return;const j=JSON.stringify({srs:st.srs,log:st.log,solved:st.solved,read:st.read,daily:st.daily});if(j===JSON.stringify(mine()))return;
+  S.srs=st.srs;S.log=st.log;S.solved=st.solved;S.read=st.read;if(st.daily&&st.daily.d===today())S.daily=st.daily;told=JSON.stringify(mine());try{localStorage.setItem(KEY,JSON.stringify(S))}catch(e){}if(D.puzzles.length)chips()}
+const setQueue=ids=>{if(X.on)toExt({type:'queue',ids})};
+function latest(){const p=X.practice,can=p&&(p.accounts||[]).length;$('latest').hidden=$('navLatest').hidden=!can;if(!can)return;
+  $('ltOn').hidden=!X.on;
+  $('ltLede').textContent=X.on?'Stockfish looks through your new finished games right here in your browser and picks out the mistakes that cost you most. Your coach\u2019s own lessons and the verdict on this cycle still come with a refresh.':'With the GrandMind extension in Chrome on a computer, this page can analyse your new games by itself. Install it, reload this page and press Connect.';
+  if(!X.on)return;
+  if(!$('ltFmt').children.length)$('ltFmt').innerHTML=['bullet','blitz','rapid','classical'].map(f=>`<label style="margin-inline-end:14px"><input type="checkbox" value="${f}"${(p.formats||[]).includes(f)?' checked':''}> ${f}</label>`).join('');
+  const j=X.job||{},run=j.state==='running';$('ltGo').textContent=run?'Stop':'Analyse';$('ltGo').classList.toggle('pri',!run);
+  $('ltJob').innerHTML=j.text?`${esc(j.text)}${run?`<div class="bar"><i style="width:${j.total?100*j.done/j.total:3}%"></i></div>`:''}`:'';
+  const it=Object.fromEntries(X.fresh.items.map(i=>[i.id,i])),RD=S.read||{};
+  $('ltGames').innerHTML=X.fresh.games.map(g=>`<div class="lgame"><div><span class="r ${esc(g.result)}">${g.result==='win'?'Won':g.result==='loss'?'Lost':'Drew'}</span> against ${esc(g.opp)}<small>${esc(g.date)} · ${esc(g.format)} · <a href="${/^https:\/\/(lichess\.org|www\.chess\.com)\//.test(g.link)?esc(g.link):'#'}" target="_blank" rel="noopener">open the game</a></small><small>${Number(g.acc)}% accuracy · ${Number(g.blunders)} blunder${g.blunders===1?'':'s'}</small></div>
+    ${g.items.length?`<ul>${g.items.filter(i=>it[i]).map(i=>`<li><span><b>Move ${Number(it[i].g.no)}: ${esc(it[i].title)}</b><small>${esc(it[i].text)}</small></span><a class="btn" data-fresh="1" href="${esc(lichess(it[i]))}" target="_blank" rel="noopener">${RD[i]?'Done. Again':'Fix it on Lichess'}</a></li>`).join('')}</ul>`:'<span>No big mistakes. Well played!</span>'}</div>`).join('')}
+function connect(){
+  addEventListener('message',e=>{const m=e.data;if(e.source!==window||!m||m.gm!=='ext')return;
+    if(m.type==='ready'){X.on=true;if(X.practice)toExt({type:'lessons',data:X.practice});tell()}
+    if(m.type==='problem')X.job={state:'error',text:m.text};
+    if(m.state)take(m.state);if(m.fresh)X.fresh=m.fresh;if(m.job)X.job=m.job;latest()});
+  $('ltGo').onclick=()=>{if(X.job&&X.job.state==='running')return toExt({type:'stop'});toExt({type:'analyse',count:+$('ltCount').value,formats:[...$('ltFmt').querySelectorAll('input:checked')].map(i=>i.value)})};
+  document.addEventListener('click',e=>{const a=e.target.closest('a[href^="https://lichess.org/analysis/"]');if(!a)return;setQueue(a.dataset.fresh?X.fresh.items.map(i=>i.id):a.id==='bLi'?list().map(p=>p.id):(D.lessons||[]).map(l=>l.id))},true);
+  if(/^https?:$/.test(location.protocol)&&!/claude/.test(location.hostname))fetch('data/practice.json',{cache:'no-cache'}).then(r=>r.ok?r.json():null).then(p=>{if(p){X.practice=p;latest();toExt({type:'hello'});if(X.on)toExt({type:'lessons',data:p})}}).catch(()=>{})}
+
 function boot(data){D=data;KEY='coach.'+D.who.user.toLowerCase();try{Object.assign(S,JSON.parse(localStorage.getItem(KEY)||'{}'))}catch(e){}
   S.srs=S.srs||{};S.log=S.log||{};S.daily=S.daily||{d:'',ids:[]};S.solved=S.solved||{};
   overview();cycle();style();lessons();plan();progressSec();
@@ -624,7 +682,7 @@ function boot(data){D=data;KEY='coach.'+D.who.user.toLowerCase();try{Object.assi
   if(D.best.length)best();else{$('gpick').style.display='none';document.querySelector('.replay').style.display='none'}
   if(!D.moments.length){const m=$('moments');m.previousElementSibling.style.display='none';m.previousElementSibling.previousElementSibling.style.display='none'}
   if(!D.best.length&&!D.moments.length)$('best').style.display='none';
-  $('foot').textContent=D.foot;
+  $('foot').textContent=D.foot;connect();
   window.claude?.hot?.snapshot?.(()=>S);
   addEventListener('claude:export',e=>e.detail?.setRows?.('#chips',D.puzzles.map(p=>({Theme:p.th,Task:p.task,Answer:p.legal[p.sol[0]][0],Why:p.why,Game:p.g.link}))))}
 const start=d=>{const h=window.claude?.hot;if(h?.ready)h.ready(x=>{if(x&&typeof x==='object'&&Object.keys(x).length)Object.assign(S,x);boot(d)});else boot(d)};
