@@ -51,6 +51,7 @@ def pipeline(a, cfg):
     step(a, "lessons", *([] if first else ["--keep"]), *e)
     step(a, "review", *e)
     step(a, "build_app", "--regen", *(["--name", cfg["name"]] if cfg.get("name") else []))
+    step(a, "practice", *e)
     print("\n" + cycle.report(cycle.load_state(a.out)))
     print(f"\nNext: write the lesson texts and the coach's note in {P(a, 'narrative.json')} (SKILL.md, step 2), then: build_app.py --out {a.out}")
 

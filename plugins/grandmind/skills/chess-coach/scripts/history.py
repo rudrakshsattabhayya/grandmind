@@ -9,11 +9,12 @@
 Use coach.py save / restore. The folder names the player's accounts and mistakes: ask before putting it anywhere public.
 """
 import gzip, os, re, shutil
+import practice
 from lib import load, dump
 from skills import SKILLS, rate
 from cycle import load_state, shown, GOAL
 
-PLAIN = ["config.json", "cycles.json", "stats.json", "puzzles.json", "lessons.json", "narrative.json", "drills.json"]
+PLAIN = ["config.json", "cycles.json", "stats.json", "puzzles.json", "lessons.json", "narrative.json", "drills.json", "practice.json"]
 PACKED = ["games.pgn", "evals.jsonl"]
 slug = lambda s: re.sub(r"[^a-z0-9]+", "-", s.lower()).strip("-")
 
@@ -24,6 +25,7 @@ def save(out, to):
     cfg, C = load(os.path.join(out, "config.json")), load_state(out)
     if not C["cycles"]: raise SystemExit("Nothing to save yet: no cycle has been opened.")
     for d in ("cycles", "lessons", "data"): os.makedirs(os.path.join(to, d), exist_ok=True)
+    if os.path.exists(os.path.join(out, "practice.json")): practice.main(out)      # picks up edited lesson texts
     base = [x.split(":")[0] for x in cfg["accounts"] if ":" in x] + cfg["formats"]; index = []
     def write(path, text, tags, about):
         with open(os.path.join(to, path), "w", encoding="utf-8") as f: f.write(text)
@@ -51,7 +53,7 @@ def save(out, to):
               f"- Position: `{l['fen']}`\n- Played: {l['played_san']} ({l['eval_played']}), then {l['reply_line']}\n- Better: {l['best_line']} ({l['eval_best']})\n", tags, title)
 
     about = {"config.json": "Accounts, formats and settings", "cycles.json": "Every cycle, baseline and skill state", "stats.json": "The player's profile",
-             "puzzles.json": "All practice puzzles", "lessons.json": "Lessons with engine facts", "narrative.json": "Texts written by the coach", "drills.json": "Custom drills",
+             "puzzles.json": "All practice puzzles", "lessons.json": "Lessons with engine facts", "narrative.json": "Texts written by the coach", "drills.json": "Custom drills", "practice.json": "Lessons and puzzles for the Lichess extension",
              "games.pgn": "All games", "evals.jsonl": "Engine evaluation of every move"}
     for n in PLAIN + PACKED:
         src = os.path.join(out, n)

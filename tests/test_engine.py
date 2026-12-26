@@ -1,14 +1,14 @@
 """End-to-end test with a real Stockfish: sample PGN in, coach.html out. No network.
 Skipped when Stockfish isn't installed. It checks structure, not exact evaluations,
 because those differ between Stockfish versions."""
-import os, shutil, subprocess, sys, tempfile, unittest
+import io, os, shutil, subprocess, sys, tempfile, unittest
 
 ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 SCRIPTS = os.path.join(ROOT, "plugins", "grandmind", "skills", "chess-coach", "scripts")
 SAMPLE = os.path.join(ROOT, "example", "sample-games.pgn")
 sys.path.insert(0, SCRIPTS)
 
-import chess, chess.engine
+import chess, chess.engine, chess.pgn
 import fetch_games as F, lib
 
 try:
@@ -73,6 +73,13 @@ class FullRun(unittest.TestCase):
         self.assertEqual(len(C["cycles"]), 1); self.assertTrue(C["cycles"][0]["focus"])
         for s in C["cycles"][0]["focus"]:
             if s != "clock": self.assertTrue([p for p in first if s in p["sk"]], s)
+
+        practice = read("practice.json"); self.assertEqual(len(practice["items"]), len(first) + len(lessons))
+        for x in practice["items"]:         # what the Lichess extension relies on
+            board = chess.Board(x["fen"]); self.assertEqual({m.uci() for m in board.legal_moves}, set(x["moves"])); self.assertIn(x["sol"], x["ok"]); self.assertNotIn(x["played"], x["ok"])
+            for u, (san, cp, reply, line, gain) in x["moves"].items():
+                b2 = board.copy(); b2.push_uci(u); self.assertTrue(b2.is_game_over() if reply is None else chess.Move.from_uci(reply) in b2.legal_moves, (x["id"], u))
+            self.assertFalse(chess.pgn.read_game(io.StringIO(x["pgn"])).errors); self.assertIn("[%cal G", x["pgn"])
 
         self.assertIn("Nothing new", coach("refresh", "--pgn", old)); self.assertEqual(len(read("cycles.json")["cycles"]), 1)
         self.assertIn("8 new games", coach("refresh", "--pgn", new)); C = read("cycles.json")

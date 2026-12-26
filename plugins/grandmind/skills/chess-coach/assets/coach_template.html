@@ -253,6 +253,8 @@ details.old[open] summary::before{content:"\2212"}
 .fb.no{background:light-dark(#fbe6e3,#3a1e1a)}
 .fb b{font-weight:800}
 .btns{display:flex;flex-wrap:wrap;gap:8px}
+a.btn{display:inline-flex;align-items:center;min-height:44px;border-radius:10px;border:1px solid var(--line);background:var(--bg);padding:0 16px;font-weight:600;color:var(--ink);text-decoration:none}
+.lesson .btns{margin-top:auto}
 .prog{font-size:14px;color:var(--mute)}
 .prog .bar{height:8px;border-radius:4px;background:var(--panel);overflow:hidden;margin-top:6px}
 .prog .bar i{display:block;height:100%;background:var(--good)}
@@ -296,10 +298,12 @@ details.old[open] summary::before{content:"\2212"}
         <div class="btns">
           <button id="bHint">Hint</button>
           <button id="bShow">Show answer</button>
+          <a class="btn" id="bLi" target="_blank" rel="noopener">Open on Lichess</a>
           <button id="bPrev" aria-label="Previous puzzle">Previous</button>
           <button id="bNext" class="pri">Next puzzle</button>
         </div>
         <div class="prog" id="pprog"></div>
+        <p class="note">On a computer, "Open on Lichess" puts this position on the Lichess board. With the GrandMind extension for Chrome, your coach is there too. Progress there is counted separately.</p>
       </div>
     </div>
   </div>
@@ -494,7 +498,7 @@ function lessons(){const L=D.lessons||[];if(!L.length){$('lessons').style.displa
     <div class="key"><i style="background:#c8372d"></i>your move <i style="background:#2d7d4f;margin-left:10px"></i>the better move</div>
     <span class="k${l.kind==='missed'?' m':''}">${l.kind==='missed'?'Missed':'Walked into'}: ${esc(l.label.toLowerCase())} · ${l.count} times in your games${l.skill?' · this cycle\u2019s focus'.replace('this',(l.cycle||1)===now?'this':'an earlier'):''}</span>
     <h3>${esc(l.title)}</h3><p>${esc(l.text)}</p>
-    ${l.kind==='allowed'?`<button data-l="${k}" aria-pressed="false">Show their reply</button>`:''}
+    <div class="btns">${l.kind==='allowed'?`<button data-l="${k}" aria-pressed="false">Show their reply</button>`:''}<a class="btn" href="${esc(lichess(l))}" target="_blank" rel="noopener">Learn it on Lichess</a></div>
     <span class="meta">vs ${esc(l.g.opp)} · ${esc(l.g.date)} · move ${l.g.no} · <a href="${esc(l.g.link)}" target="_blank" rel="noopener">open the game</a></span></div>`);
   $('lgrid').innerHTML=html.filter((_,k)=>(L[k].cycle||1)===now).join('');const older=html.filter((_,k)=>(L[k].cycle||1)<now);
   if(older.length)$('lgrid2').innerHTML=older.join('');else $('lold').style.display='none';
@@ -547,9 +551,11 @@ function loadPuzzle(){const ls=list();if(!ls.length){if(S.motif){S.motif=null;re
   PB.flip=P.me==='b';cur=parseFen(P.fen);PB.set(cur,{marks:lastMarks(P.last)});
   const th=D.themes.find(t=>t.id===P.th)||{name:'',desc:''};const setName=S.theme==='daily'?'Today\u2019s 10 · '+th.name:th.name;
   $('pctx').innerHTML=`${esc(setName)} · puzzle ${S.idx+1} of ${ls.length} · from your game vs ${esc(P.g.opp)}, ${esc(P.g.date)}, move ${P.g.no}${P.g.link?` · <a href="${esc(P.g.link)}" target="_blank" rel="noopener">open the game</a>`:''}`;
+  $('bLi').href=lichess(P);
   $('ptask').textContent=`You're ${P.me==='w'?'White':'Black'}. ${P.task}`;
   $('pdesc').textContent=th.desc;
   $('pfb').className='fb';$('pfb').textContent=P.last?'Their last move is highlighted in yellow.':'';chips()}
+const lichess=o=>`https://lichess.org/analysis/standard/${o.fen.replace(/ /g,'_')}?color=${o.me==='w'?'white':'black'}&gm=${encodeURIComponent(o.id)}`;
 function targets(from){return Object.keys(P.legal).filter(u=>u.startsWith(sqName(from)))}
 function mark(){const m=lastMarks(P.last);if(sel!==null){m[sel]=' sel';targets(sel).forEach(u=>{const t=sqIdx(u.slice(2,4));m[t]=(m[t]||'')+' tgt'+(cur[t]?' occ':'')})}if(hintOn){const h=sqIdx(P.sol[0].slice(0,2));m[h]=(m[h]||'')+' hint'}return m}
 function myPiece(i){const p=cur[i];return p&&((p===p.toUpperCase())===(P.me==='w'))}
