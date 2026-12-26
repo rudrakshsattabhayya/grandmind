@@ -11,6 +11,7 @@ Written by `coach.py save`; `coach.py restore --from` this folder continues from
 | [lessons/avoid-mate-0c089c6b-70.md](lessons/avoid-mate-0c089c6b-70.md) | Don't walk your king forward | `lesson` `cycle-01` `avoid-mate` `allowed` `mate` |
 | [lessons/find-mate-94149e51-56.md](lessons/find-mate-94149e51-56.md) | The knight that opened the file | `lesson` `cycle-01` `find-mate` `missed` `mate` |
 | [lessons/find-free-d150eace-65.md](lessons/find-free-d150eace-65.md) | Take the bigger piece | `lesson` `cycle-01` `find-free` `missed` `free` |
+| [index.html](index.html) | The coach page | `page` `chess.com` `lichess` `rapid` `blitz` |
 | [data/config.json](data/config.json) | Accounts, formats and settings | `data` `config` `chess.com` `lichess` `rapid` `blitz` |
 | [data/cycles.json](data/cycles.json) | Every cycle, baseline and skill state | `data` `cycles` `chess.com` `lichess` `rapid` `blitz` |
 | [data/stats.json](data/stats.json) | The player's profile | `data` `stats` `chess.com` `lichess` `rapid` `blitz` |
