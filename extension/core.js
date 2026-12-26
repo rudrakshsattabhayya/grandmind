@@ -21,7 +21,7 @@ function play(pl, u) {
 function locate(item, pl) {
   const s = placement(item.fen);
   if (pl === s) return 'start';
-  for (const u in item.moves) if (play(s, u) === pl) return u;
+  for (const u of item.legal || Object.keys(item.moves)) if (play(s, u) === pl) return u;
   return null;
 }
 
@@ -29,6 +29,11 @@ const side = c => c === 'w' ? 'White' : 'Black';
 const other = c => c === 'w' ? 'b' : 'w';
 const LOSS = [[8, 'your queen'], [5, 'a rook'], [3, 'a piece'], [2, 'two pawns'], [1, 'a pawn']];
 function fmt(cp) { if (Math.abs(cp) < 5) cp = 0; return (cp > 0 ? '+' : cp < 0 ? '\u2212' : '') + (Math.abs(cp) / 100).toFixed(1); }
+
+/* A score in words where numbers mean nothing: +1.2, mate in 3 */
+function score(cp) { const n = 10000 - Math.abs(cp); return Math.abs(cp) < 9000 ? fmt(cp) : cp > 0 ? `mate in ${n}` : n ? `you get mated in ${n}` : 'mated'; }
+const MON = ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec'];
+const nice = s => { const [y, m, d] = s.slice(0, 10).split('.'); return `${+d} ${MON[m - 1]} ${y}`; };
 
 /* Why a wrong move is wrong, from the engine's reply to it. */
 function whyWrong(item, u) {
@@ -83,18 +88,22 @@ function daily(data, S, today) {
 
 const url = it => `https://lichess.org/analysis/standard/${it.fen.replace(/ /g, '_')}?color=${it.me === 'w' ? 'white' : 'black'}&gm=${encodeURIComponent(it.id)}`;
 
-/* 'owner/repo', a github.com link or a raw link -> where practice.json is */
-function sourceUrl(s) {
-  s = s.trim();
-  if (/^https:\/\/raw\.githubusercontent\.com\/\S+\.json$/.test(s)) return s;
-  const m = s.match(/^(?:https:\/\/github\.com\/)?([\w.-]+)\/([\w.-]+?)(?:\.git)?\/?$/);
-  return m ? `https://raw.githubusercontent.com/${m[1]}/${m[2]}/HEAD/history/data/practice.json` : null;
+/* Progress from the page and from Lichess is one record: whatever happened last for a puzzle counts. */
+function merge(a, b) {
+  const o = Object.assign(fresh(), a), RANK = {shown: 1, later: 2, first: 3}; b = Object.assign(fresh(), b);
+  const out = {srs: {...o.srs}, log: {...o.log}, solved: {...o.solved}, read: {...o.read}, daily: o.daily};
+  for (const i in b.srs) if (!out.srs[i] || (b.srs[i].t || '') > (out.srs[i].t || '')) out.srs[i] = b.srs[i];
+  for (const d in b.log) out.log[d] = Math.max(out.log[d] || 0, b.log[d]);
+  for (const i in b.solved) if ((RANK[b.solved[i]] || 0) > (RANK[out.solved[i]] || 0)) out.solved[i] = b.solved[i];
+  for (const i in b.read) if (b.read[i] > (out.read[i] || '')) out.read[i] = b.read[i];
+  if (b.daily.d > out.daily.d) out.daily = b.daily;
+  return out;
 }
 function valid(d) {
   return !!d && d.version === 1 && Array.isArray(d.items) && d.items.length > 0 &&
     d.items.every(x => typeof x.id === 'string' && typeof x.fen === 'string' && x.moves && x.moves[x.sol] && Array.isArray(x.ok) && Array.isArray(x.sk));
 }
 
-const api = {sq, placement, play, locate, side, other, fmt, whyWrong, speakable, ymd, addDays, fresh, grade, streak, daily, url, sourceUrl, valid, FILES};
+const api = {sq, placement, play, locate, side, other, fmt, whyWrong, speakable, ymd, addDays, fresh, grade, streak, daily, url, valid, merge, score, nice, FILES};
 if (typeof module !== 'undefined') module.exports = api; else root.GM = api;
 })(typeof self !== 'undefined' ? self : this);

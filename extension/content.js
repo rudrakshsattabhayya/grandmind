@@ -5,10 +5,12 @@
 const id = new URLSearchParams(location.search).get('gm');
 if (!id) return;
 const store = chrome.storage.local, today = () => GM.ymd(new Date());
-let {data, state, voice, queue} = await store.get(['data', 'state', 'voice', 'queue']);
+let {data, state, voice, queue, fresh, page} = await store.get(['data', 'state', 'voice', 'queue', 'fresh', 'page']);
+const send = m => chrome.runtime.sendMessage(m).catch(() => null), all = [...(data?.items || []), ...(fresh?.items || [])];
 const S = Object.assign(GM.fresh(), state); voice = voice !== false;
-const save = () => store.set({state: S});
-let item = data?.items.find(x => x.id === id);
+const save = () => send({type: 'progress', state: S});
+const item = all.find(x => x.id === id);
+if (item) item.legal = GAMES.legal(item.fen);
 
 /* ---------- the board, read from the page ---------- */
 const wrap = () => document.querySelector('.analyse__board .cg-wrap');
@@ -118,30 +120,32 @@ function context() {
   return p;
 }
 const legend = (...k) => node('div', 'key', ...k.map(([c, t]) => { const i = node('i'); i.style.background = c === 'grey' ? '#8a8a8a' : COL[c]; return node('span', '', i, t); }));
+/* ---------- Stockfish, when the answer isn't prepared ---------- */
+async function evaluate(fen, depth = 14) { const r = await send({type: 'eval', fen, depth, movetime: 2500}); return r && !r.error && r.pv ? r : null; }
+/* Fill in the move table for a move nobody has looked at yet. */
+async function lookUp(u) {
+  if (item.moves[u]) return true;
+  const r = await evaluate(GAMES.after(item.fen, u)), e = GAMES.entry(item.fen, u, r || {cp: 0, pv: []}, item.me);
+  if (!e || (!r && e[1] === 0)) return false;
+  item.moves[u] = e; if (GAMES.good(e[1], item.moves[item.sol][1])) item.ok.push(u);
+  return true;
+}
 const say = (cls, strong, text) => node('div', 'say ' + cls, node('b', '', strong), text ? ' ' + text : '');
 
 /* ---------- nothing to teach yet ---------- */
 if (!item) {
-  const setup = (msg = '') => {
-    const inp = node('input'); inp.placeholder = 'owner/repo'; inp.setAttribute('aria-label', 'GitHub repository');
-    inp.style.cssText = 'font:inherit;width:100%;padding:9px;border:1px solid var(--line);border-radius:8px;background:none;color:inherit';
-    const load = async src => { panel({head: 'GrandMind', title: 'Loading your lessons\u2026'}); const r = await chrome.runtime.sendMessage({type: 'sync', source: src});
-      if (r.error) return setup(r.error);
-      data = (await store.get('data')).data; if (data.items.some(x => x.id === id)) location.reload(); else setup('Your lessons are loaded, but this one isn\u2019t among them. Open one from the GrandMind button in the toolbar.'); };
-    inp.onkeydown = e => { e.stopPropagation(); if (e.key === 'Enter') load(inp.value); };
-    panel({head: 'GrandMind', title: data ? 'This lesson isn\u2019t loaded yet' : 'Load your lessons', body: [node('p', '', msg || (data ? 'It may be newer than your last update.' : 'Enter the GitHub repository where your coach saved them. You only do this once.')), ...(data && !msg ? [] : [inp])],
-      buttons: [data && !msg ? ['Check for new lessons', () => load(), true] : ['Load my lessons', () => load(inp.value), true]]});
-  };
-  setup(); addEventListener('resize', place); setInterval(place, 1000); return;
+  const link = /^https:\/\/[\w.-]+\.github\.io\//.test(page || '') ? page : null;
+  panel({head: 'GrandMind', title: data ? 'This lesson isn\u2019t in your coach any more' : 'Open your coach page first', body: [node('p', '', data ? 'Your coach page has the current ones.' : 'Your lessons come from your coach page. Open it once with this extension installed and press Connect.')], buttons: [link && ['Open my coach page', () => { location.href = link; }, true]].filter(Boolean)});
+  addEventListener('resize', place); setInterval(place, 1000); return;
 }
 
 /* ---------- the lesson ---------- */
-const lesson = item.kind === 'lesson', name = u => item.moves[u][0], num = `${item.g.no}.${item.me === 'b' ? '..' : ''}`;
-const Q = (Array.isArray(queue) && queue.includes(id) ? queue : lesson ? data.items.filter(x => x.kind === 'lesson').map(x => x.id) : GM.daily(data, S, today())).filter(i => data.items.some(x => x.id === i));
-const at = Q.indexOf(id), head = lesson ? `Lesson ${at + 1} of ${Q.length}` : at < 0 ? 'Practice' : `Puzzle ${at + 1} of ${Q.length}`;
+const lesson = item.kind !== 'puzzle', isNew = item.kind === 'fresh', name = u => item.moves[u]?.[0] ?? u, num = `${item.g.no}.${item.me === 'b' ? '..' : ''}`;
+const Q = (Array.isArray(queue) && queue.includes(id) ? queue : isNew ? fresh.items.map(x => x.id) : lesson ? data.items.filter(x => x.kind === 'lesson').map(x => x.id) : GM.daily(data, S, today())).filter(i => all.some(x => x.id === i));
+const at = Q.indexOf(id), head = isNew ? `New mistake ${at + 1} of ${Q.length}` : lesson ? `Lesson ${at + 1} of ${Q.length}` : at < 0 ? 'Practice' : `Puzzle ${at + 1} of ${Q.length}`;
 let phase = 'loading', tries = 0, helped = false, seen = null, odd = 0, movedSince = false;
-const goto = i => { location.href = GM.url(data.items.find(x => x.id === i)); };
-const nextBtn = pri => at >= 0 && at + 1 < Q.length ? [lesson ? 'Next lesson' : 'Next puzzle', () => goto(Q[at + 1]), pri] : null;
+const goto = i => { location.href = GM.url(all.find(x => x.id === i)); };
+const nextBtn = pri => at >= 0 && at + 1 < Q.length ? [isNew ? 'Next mistake' : lesson ? 'Next lesson' : 'Next puzzle', () => goto(Q[at + 1]), pri] : null;
 /* Take the move back with Lichess's own Home key. If the board hasn't moved at all, reload the position instead. */
 const back = () => { const was = read(); key('Home'); setTimeout(() => { if (was && read() === was && GM.locate(item, was) !== 'start' && phase !== 'study' && !movedSince) location.reload(); }, 900); movedSince = false; };
 const lastMove = () => arrow(item.last, 'grey', true);
@@ -179,6 +183,15 @@ function finish(good) {
 }
 const explain = () => lesson ? item.text : item.why + (item.g.played ? ' ' + item.g.played : '');
 const after = () => [['Step through it', study], nextBtn(true), at + 1 >= Q.length && at >= 0 && ['Finish', done, true]];
+async function judge(u) {
+  if (!item.moves[u]) {
+    phase = 'thinking'; show(arrow(u, 'grey', true)); panel({head, title: 'Checking your move\u2026', body: [node('p', '', 'Stockfish is looking at it.')]});
+    const done = await lookUp(u);
+    if (phase !== 'thinking' || GM.locate(item, read() || '') !== u) { if (phase === 'thinking') { solve(); seen = null; } return; }
+    if (!done) { panel({head, title: 'The engine isn\u2019t answering', body: [node('p', '', 'Try the move again, or reload the page.')], buttons: [['Try again', () => { solve(); back(); }, true]]}); phase = 'wrong'; return; }
+  }
+  item.ok.includes(u) ? right(u) : wrong(u);
+}
 function right(u) {
   phase = 'done'; const first = !tries && !helped; finish(first); solving(false); show(arrow(u, 'green'), badge(u, '\u2713', 'green'));
   const best = u !== item.sol && item.moves[item.sol][1] - item.moves[u][1] >= 30 ? ` The engine likes ${name(item.sol)} slightly more.` : '';
@@ -194,12 +207,12 @@ function study() {
   const ta = document.querySelector('.copyables .pgn textarea'), b = document.querySelector('.copyables .pgn button');
   if (!ta || !b) return;
   phase = 'study'; show(); solving(false); speechSynthesis.cancel(); ta.value = item.pgn; ta.dispatchEvent(new Event('input', {bubbles: true})); b.click(); setTimeout(() => key('Home'), 150);
-  panel({head, title: 'Step through it', body: [node('p', '', 'Lichess now has both lines: the better move first, and your game move as a side line. Use the arrow keys, or hide this panel to see the move list.'), legend(['green', 'your better moves'], ['red', 'the game move'], ['yellow', 'their replies'])],
+  panel({head, title: 'Step through it', body: [node('p', '', 'Lichess now has both lines: the better move first, and your game move as a side line. Use the arrow keys, or play your own moves and Stockfish will comment on them.'), legend(['green', 'your better moves'], ['red', 'the game move'], ['yellow', 'their replies'])],
     buttons: [['Next move', () => key('ArrowRight'), true], ['Back', () => key('ArrowLeft')], ['Solve it again', () => location.reload()], nextBtn()]});
 }
 function done() {
   phase = 'over'; show(); const k = GM.streak(S, today()), first = Q.filter(i => S.solved[i] === 'first').length;
-  const t = lesson ? 'That was the last lesson. Now practise the same ideas in Today\u2019s 10.' : `You finished this set, with ${first} of ${Q.length} solved on the first try.${k > 1 ? ` That\u2019s ${k} days in a row.` : ''} The ones you missed come back tomorrow.`;
+  const t = isNew ? 'You\u2019ve been through all your new mistakes.' : lesson ? 'That was the last lesson. Now practise the same ideas in Today\u2019s 10.' : `You finished this set, with ${first} of ${Q.length} solved on the first try.${k > 1 ? ` That\u2019s ${k} days in a row.` : ''} The ones you missed come back tomorrow.`;
   const d = GM.daily(data, S, today()), nx = d.find(i => S.srs[i]?.t !== today());
   panel({head: 'Finished', title: 'Good work', body: [node('p', '', t)], buttons: [nx && ['Today\u2019s 10', async () => { await store.set({state: S, queue: d}); goto(nx); }, true]], voiceText: t});
 }
@@ -219,8 +232,31 @@ function tick() {
   if (w === 'start') { if (phase === 'wrong' || phase === 'refuted') solve(); return; }
   if (from === null && phase !== 'recall' && phase !== 'solve') return;
   if (phase === 'recall' && w === item.played) return refuted();
-  if (phase === 'recall' || phase === 'solve') return item.ok.includes(w) ? right(w) : wrong(w);
+  if (phase === 'recall' || phase === 'solve') return judge(w);
 }
+
+/* ---------- live analysis of whatever the person explores once the lesson is solved ---------- */
+let shownFen = item.fen, cache = {[item.fen]: {cp: item.moves[item.sol][1], pv: [item.sol]}}, asking = '';
+const boardFen = () => document.querySelector('.copyables input.copyable')?.value.trim();
+async function explore() {
+  if (phase !== 'done' && phase !== 'study' && phase !== 'over') return;
+  const fen = boardFen(); if (!fen || fen === shownFen || fen === asking || fen === item.fen) return;
+  let before; try { before = GAMES.stepFrom(shownFen, fen); GAMES.legal(fen); } catch { return; }
+  asking = fen; const old = live(); old.replaceChildren(node('p', 'ctx', 'Stockfish is looking\u2026'));
+  const r = cache[fen] || await evaluate(fen, 16); if (asking !== fen) return; asking = '';
+  if (boardFen() !== fen) return;                              // moved on: the next round looks at the new position
+  const from = shownFen, mover = from.split(' ')[1] === item.me; shownFen = fen;
+  if (!r) return live().replaceChildren(node('p', 'ctx', 'The engine isn\u2019t answering.'));
+  cache[fen] = r; const sgn = fen.split(' ')[1] === item.me ? 1 : -1, cp = sgn * r.cp, over = !r.pv.length, body = [];
+  if (before && cache[from]) {
+    const was = (from.split(' ')[1] === item.me ? 1 : -1) * cache[from].cp, drop = (GAMES.wp(was) - GAMES.wp(cp)) * (mover ? 1 : -1);
+    if (drop >= 10) body.push(say(mover ? 'bad' : 'good', `${before} is a ${drop >= 20 ? 'blunder' : 'mistake'}${mover ? '' : ' by them'}.`, `It goes from ${GM.score(was)} to ${GM.score(cp)} for you.`));
+  }
+  if (!over) { const f = GAMES.follow(fen, r.pv, item.me, 8, 4); body.push(node('p', '', `${GM.score(cp)} for you. Best is ${f.line}.`)); if (!wrap()?.querySelector('.cg-shapes g line, .cg-shapes g *')) show(arrow(r.pv[0], sgn > 0 ? 'blue' : 'yellow')); }
+  else body.push(node('p', '', 'The game is over here.'));
+  live().replaceChildren(node('b', '', 'This position'), ...body);
+}
+function live() { let e = $('#live'); if (!e) { e = node('div', 'say'); e.id = 'live'; $('main').append(e); } return e; }
 panel({head, title: 'Setting up the board\u2026'});
-setInterval(tick, 120); addEventListener('resize', place); setInterval(place, 1000);
+setInterval(tick, 120); setInterval(explore, 300); addEventListener('resize', place); setInterval(place, 1000);
 })();

@@ -10,7 +10,7 @@ Usage: python practice.py --out work [--depth 12] [--engine PATH]
 """
 import argparse, os, sys
 import chess, chess.engine, chess.pgn
-from lib import load, dump, find_engine, line_outcome, san_line, wp
+from lib import account, load, dump, find_engine, line_outcome, san_line, wp
 from puzzles import all_moves
 from skills import SKILLS, rate
 from cycle import load_state, GOAL
@@ -92,7 +92,12 @@ def main(out, depth=12, engine=None):
     for s in cur["focus"] if cur else []:
         r = rate(cur["baseline"][s]); k = SKILLS[s]
         focus.append(dict(id=s, name=k["name"], now=round(r * k["per"], 1), goal=round(r * k["per"] * GOAL, 1), unit=k["unit"].lstrip("% "), habit=k["habit"]))
-    dump(dict(version=1, player=S["user"], title=N.get("title", ""), note=(N.get("note") or {}).get("text", ""), updated=S["last"], cycle=cur and cur["n"], focus=focus, items=items), path)
+    cfg = load(os.path.join(out, "config.json")) if os.path.exists(os.path.join(out, "config.json")) else {}
+    G = load(os.path.join(out, "meta.json"))["games"] if os.path.exists(os.path.join(out, "meta.json")) else []
+    through = {}            # the newest game analysed for each account: the extension looks for games after these
+    for g in G: through[account(g)] = max(through.get(account(g), ""), f"{g['date']} {g['time']}")
+    if not G and os.path.exists(path): through = load(path).get("through", {})      # restored from history: meta.json isn't kept
+    dump(dict(accounts=[x for x in cfg.get("accounts", []) if ":" in x], formats=cfg.get("formats", []), through=through, version=1, player=S["user"], title=N.get("title", ""), note=(N.get("note") or {}).get("text", ""), updated=S["last"], cycle=cur and cur["n"], focus=focus, items=items), path)
     return items
 
 if __name__ == "__main__":
