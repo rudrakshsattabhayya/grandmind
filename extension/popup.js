@@ -28,3 +28,15 @@ async function draw() {
 }
 $('voice').onchange = e => store.set({voice: e.target.checked});
 draw();
+
+/* On a coach page the extension can't see yet (one with its own domain), offer to connect it. */
+(async () => {
+  const [tab] = await chrome.tabs.query({active: true, currentWindow: true}); if (!/^https:/.test(tab?.url || '')) return;
+  const {origin, host} = new URL(tab.url), {trusted = []} = await store.get('trusted');
+  if (host.endsWith('.github.io') || (trusted.includes(origin) && await chrome.permissions.contains({origins: [origin + '/*']}))) return;
+  const [r] = await chrome.scripting.executeScript({target: {tabId: tab.id}, func: () => !!document.querySelector('meta[name="grandmind-coach"]')}).catch(() => []);
+  if (!r?.result) return;
+  $('connect').hidden = false; $('connect').textContent = `Connect ${host}`;
+  /* the background takes over once Chrome's own question is answered, even if this window has closed by then */
+  $('connect').onclick = () => { store.set({trusted: [...new Set([...trusted, origin])]}); chrome.permissions.request({origins: [origin + '/*']}).then(ok => { if (ok) window.close(); }); };
+})();

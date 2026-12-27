@@ -305,7 +305,7 @@ class Package(unittest.TestCase):
     def test_extension_stays_off_game_pages(self):
         with open(os.path.join(ROOT, "extension", "manifest.json"), encoding="utf-8") as f: m = json.load(f)
         self.assertEqual([c["matches"] for c in m["content_scripts"]], [["https://lichess.org/analysis*"], ["https://*.github.io/*"]])
-        self.assertEqual((m["permissions"], m["host_permissions"]), (["storage", "offscreen"], ["https://api.chess.com/pub/*", "https://lichess.org/api/games/*"]))
+        self.assertEqual((m["permissions"], m["host_permissions"]), (["storage", "offscreen", "activeTab", "scripting"], ["https://api.chess.com/pub/*", "https://lichess.org/api/games/*"]))
 
     def test_manifests_agree(self):
         with open(os.path.join(ROOT, ".claude-plugin", "marketplace.json"), encoding="utf-8") as f:

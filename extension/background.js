@@ -40,6 +40,19 @@ const handle = {
       await store.set({fresh: {games, items: games.flatMap(x => x.items).map(i => by[i]).filter(Boolean)}}); }      // in the order the page shows them
   }),
 };
+/* A coach page on the person's own domain: once they allow that one site, the bridge runs there too. */
+const own = async () => (await chrome.permissions.getAll()).origins.filter(o => /^https:\/\/[^*/]+\/\*$/.test(o) && !/\/\/(api\.chess\.com|lichess\.org)\//.test(o));
+const register = () => locked(async () => {
+  const matches = await own(), id = 'own-domain', old = await chrome.scripting.getRegisteredContentScripts({ids: [id]});
+  if (old.length) await chrome.scripting.unregisterContentScripts({ids: [id]});
+  if (matches.length) await chrome.scripting.registerContentScripts([{id, matches, js: ['bridge.js'], runAt: 'document_idle'}]);
+});
+chrome.runtime.onInstalled.addListener(register); chrome.runtime.onStartup.addListener(register); chrome.permissions.onRemoved.addListener(register);
+chrome.permissions.onAdded.addListener(async p => {
+  await register();
+  for (const t of await chrome.tabs.query({url: p.origins || []})) chrome.scripting.executeScript({target: {tabId: t.id}, files: ['bridge.js']}).catch(() => {});
+});
+
 chrome.runtime.onMessage.addListener((m, _, reply) => {
   if (m.to === 'offscreen' || !Object.hasOwn(handle, m.type)) return;
   Promise.resolve(handle[m.type](m)).then(r => reply(r ?? null), e => reply({error: e.message})); return true;

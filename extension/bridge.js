@@ -1,7 +1,8 @@
 /* Connects a GrandMind coach page to the extension. Other pages on github.io are left alone, and a
    coach page is only connected after the person agrees, once per site. */
 (async () => {
-if (!document.querySelector('meta[name="grandmind-coach"]')) return;
+if (globalThis.grandmindBridge || !document.querySelector('meta[name="grandmind-coach"]')) return;
+globalThis.grandmindBridge = true;
 const store = chrome.storage.local, post = m => postMessage({gm: 'ext', ...m}, location.origin), send = m => chrome.runtime.sendMessage(m).catch(() => null);
 const FROM_PAGE = ['lessons', 'progress', 'queue', 'analyse', 'stop'];
 let live = false;

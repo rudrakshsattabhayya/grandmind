@@ -134,7 +134,7 @@ const say = (cls, strong, text) => node('div', 'say ' + cls, node('b', '', stron
 
 /* ---------- nothing to teach yet ---------- */
 if (!item) {
-  const link = /^https:\/\/[\w.-]+\.github\.io\//.test(page || '') ? page : null;
+  const link = /^https:\/\//.test(page || '') ? page : null;
   panel({head: 'GrandMind', title: data ? 'This lesson isn\u2019t in your coach any more' : 'Open your coach page first', body: [node('p', '', data ? 'Your coach page has the current ones.' : 'Your lessons come from your coach page. Open it once with this extension installed and press Connect.')], buttons: [link && ['Open my coach page', () => { location.href = link; }, true]].filter(Boolean)});
   addEventListener('resize', place); setInterval(place, 1000); return;
 }
